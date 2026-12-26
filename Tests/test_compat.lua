@@ -707,6 +707,39 @@ describe("player, time and encoding", function()
 		isNil(compat().NewTimer(1, function() end))
 	end)
 
+	it("hands out a handle that stops a timer whose client handle is a userdata", function()
+		eq(type(C_Timer.NewTicker(1, function() end)), "userdata")
+		Mock.Advance(30)   -- the one-off timers of the login are over
+		local base = Mock.PendingTimers()
+		local n = 0
+		local ticker = compat().NewTicker(1, function() n = n + 1 end)
+		local timer = compat().NewTimer(1, function() n = n + 100 end)
+		truthy(ticker)
+		truthy(timer)
+		eq(Mock.PendingTimers(), base + 2)
+		timer:Cancel()
+		Mock.Advance(2)
+		eq(n, 2, "the ticker runs, the cancelled timer does not")
+		ticker:Cancel()
+		ticker:Cancel()
+		truthy(ticker:IsCancelled())
+		Mock.Advance(3)
+		eq(n, 2)
+		eq(Mock.PendingTimers(), base, "the client's timers are cancelled too")
+	end)
+
+	it("keeps a cancelled timer silent when the client's handle cannot be cancelled", function()
+		local fire
+		C_Timer.NewTicker = function(_, fn) fire = fn; return newproxy() end
+		local n = 0
+		local ticker = compat().NewTicker(1, function() n = n + 1 end)
+		truthy(ticker)
+		fire()
+		ticker:Cancel()
+		fire()
+		eq(n, 1)
+	end)
+
 	it("encodes and decodes, and says why it could not", function()
 		local text = compat().Base64.Encode(compat().CBOR.Encode({ a = 1, b = "x" }))
 		deepEq(compat().CBOR.Decode(compat().Base64.Decode(text)), { a = 1, b = "x" })

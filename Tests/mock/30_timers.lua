@@ -8,6 +8,8 @@
 -- (0.1: a 10 FPS client): each frame moves the clocks, fires due timers (earliest first, then in creation order) and
 -- runs OnUpdate(elapsed) of visible frames, which is what ChatThrottleLib needs to release queued messages.
 -- A timer created inside a callback fires on a later frame, like in the client (After(0) is "next frame").
+-- NewTimer and NewTicker hand out a userdata with :Cancel() and :IsCancelled(), like WoW Forever (a
+-- "LuaFunctionContainer"), not a table: code that wants a table gets no timer.
 local Mock, H = ...
 local W = Mock.world
 
@@ -23,8 +25,14 @@ local function newTimer(seconds, callback, iterations)
 		_interval = math.max(seconds, 0), _due = W.clock.now + math.max(seconds, 0), _callback = callback,
 		_left = iterations, _seq = seq, _born = frameNumber, _cancelled = false,
 	}
-	function timer:Cancel() self._cancelled = true end
-	function timer:IsCancelled() return self._cancelled end
+	local handle = newproxy(true)
+	local meta = getmetatable(handle)
+	meta.__index = {
+		Cancel = function() timer._cancelled = true end,
+		IsCancelled = function() return timer._cancelled end,
+	}
+	meta.__tostring = function() return "LuaFunctionContainer: mock" end
+	timer.handle = handle
 	timers[#timers + 1] = timer
 	return timer
 end
@@ -37,11 +45,11 @@ function C_Timer.After(seconds, callback)
 end
 
 function C_Timer.NewTimer(seconds, callback)
-	return newTimer(seconds, callback, 1)
+	return newTimer(seconds, callback, 1).handle
 end
 
 function C_Timer.NewTicker(seconds, callback, iterations)
-	return newTimer(seconds, callback, iterations)   -- iterations == nil: until cancelled
+	return newTimer(seconds, callback, iterations).handle   -- iterations == nil: until cancelled
 end
 
 -- How many timers are waiting (cancelled ones excluded).
@@ -67,7 +75,7 @@ local function runDueTimers()
 		if not pick._cancelled then
 			pick._due = pick._due + math.max(pick._interval, 0.001)
 		end
-		if pick._plain then Mock.safecall(pick._callback) else Mock.safecall(pick._callback, pick) end
+		if pick._plain then Mock.safecall(pick._callback) else Mock.safecall(pick._callback, pick.handle) end
 	end
 	for i = #timers, 1, -1 do
 		if timers[i]._cancelled then table.remove(timers, i) end

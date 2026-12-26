@@ -97,6 +97,27 @@ local function has(list, value)
 	return false
 end
 
+describe("the session's ticker", function()
+	before_boot(setup)
+
+	it("is at most one however many times the session arms it, and stops when cancelled", function()
+		local b = bench()
+		b.open()
+		local ticks, tick = 0, SC().Tick
+		SC().Tick = function(self) ticks = ticks + 1; return tick(self) end
+		local pending = Mock.PendingTimers()
+		for _ = 1, 5 do SC():Arm(); SC():Host() end
+		eq(Mock.PendingTimers(), pending)
+		Mock.Advance(3)
+		truthy(ticks >= 2 and ticks <= 3, "one ticker: " .. ticks .. " ticks in 3 seconds")
+		SC():Reset()
+		ticks = 0
+		Mock.Advance(3)
+		eq(ticks, 0, "a cancelled ticker does not fire")
+		SC().Tick = tick
+	end)
+end)
+
 describe("a session from a boss kill", function()
 	before_boot(setup)
 

@@ -1230,16 +1230,31 @@ function Compat.After(seconds, fn)
 	return state == AVAILABLE
 end
 
+-- A timer or ticker of the client behind a handle of the addon's own. The client's handle is a userdata on WoW
+-- Forever, not a Lua table, so it is never inspected: Cancel marks this table, the callback then does nothing, and the
+-- client's Cancel is called too when it works.
+local function clientTimer(path, seconds, fn)
+	if type(fn) ~= "function" then return nil end
+	local handle = { cancelled = false }
+	local state, native = Compat.Call(path, seconds, function(...)
+		if not handle.cancelled then return fn(...) end
+	end)
+	if state ~= AVAILABLE then return nil end
+	function handle:Cancel()
+		if self.cancelled then return end
+		self.cancelled = true
+		pcall(function() native:Cancel() end)
+	end
+	function handle:IsCancelled() return self.cancelled end
+	return handle
+end
+
 function Compat.NewTimer(seconds, fn)
-	local state, handle = Compat.Call("C_Timer.NewTimer", seconds, fn)
-	if state == AVAILABLE and type(handle) == "table" then return handle end
-	return nil
+	return clientTimer("C_Timer.NewTimer", seconds, fn)
 end
 
 function Compat.NewTicker(seconds, fn)
-	local state, handle = Compat.Call("C_Timer.NewTicker", seconds, fn)
-	if state == AVAILABLE and type(handle) == "table" then return handle end
-	return nil
+	return clientTimer("C_Timer.NewTicker", seconds, fn)
 end
 
 local function enum(name, key)

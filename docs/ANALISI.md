@@ -69,6 +69,10 @@ marcato `[verify]`. Ogni chiamata è protetta (`pcall`): un'API mancante, che so
 valore segreto spegne **quella** funzione e mai l'addon. `/fdcp debug` stampa lo stato di ogni funzione
 (`available` / `missing` / `unknown` / `restricted` / `error`), senza nomi.
 
+**Timer (correzione F0.1).** Su WoW Forever l'handle di `C_Timer.NewTimer` / `NewTicker` è un userdata, non una tabella.
+`Compat.NewTimer` / `NewTicker` restituiscono quindi sempre un handle proprio dell'addon: `Cancel` rende muta la callback
+e chiama sotto `pcall` il `Cancel` del client. L'handle del client non viene mai ispezionato. Non verificato in gioco.
+
 **Non ancora verificato** (lo spike M0 serve a questo, §12): master loot in un raid Forever; se `CHAT_MSG_SYSTEM`
 dei roll è leggibile (o segreto) dentro l'istanza; se i messaggi addon `RAID` passano fra un boss e l'altro; se
 `GetItemStats` riflette i bonus "contestuali" dell'equipaggiamento raid di Forever.

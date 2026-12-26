@@ -56,6 +56,23 @@ local function listen(event)
 	return seen
 end
 
+describe("the queue's ticker", function()
+	it("is at most one however many messages are queued, and stops when cancelled", function()
+		inRaid()
+		local W = fakeWire()
+		Tr():Reset()
+		Mock.chat.lockdown = true
+		local base = Mock.PendingTimers()
+		for i = 1, 10 do truthy(Tr():Send("RAID", rec(i))) end
+		eq(Mock.PendingTimers(), base + 1)
+		Tr():Reset()
+		eq(Mock.PendingTimers(), base)
+		Mock.chat.lockdown = false
+		Mock.Advance(5)
+		eq(#W.calls, 0)
+	end)
+end)
+
 describe("Send", function()
 	it("rejects a bad distribution, shape, priority and whisper target", function()
 		types()
