@@ -34,6 +34,15 @@ describe("the bug report", function()
 		contains(text, "<name>")
 	end)
 
+	it("hides the surname and both spellings of the guild's realm (F0.2)", function()
+		Mock.player.realm, Mock.player.surname = "", "Wintermane"
+		Mock.guild.Set{ name = "Keepers", realm = "Quel'Thalas" }
+		D().Record("Interface/AddOns/FinlandDragonCreditPoints/App/X.lua:1: bad Wintermane QuelThalas Quel'Thalas")
+		local text = D():Text()
+		contains(text, "<name>")
+		for _, name in ipairs({ "Wintermane", "QuelThalas", "Quel'Thalas" }) do falsy(text:find(name, 1, true), name) end
+	end)
+
 	it("scrubs the longest name first and every occurrence", function()
 		eq(D().Scrub("Aurel-Camelot and Aurel and Aurel", { "Aurel-Camelot", "Aurel" }), "<name> and <name> and <name>")
 		eq(D().Scrub("nothing here", { "Aurel" }), "nothing here")

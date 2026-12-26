@@ -77,7 +77,11 @@ local function knownNames()
 	end
 	local C = ns.Compat
 	if C then
-		pcall(function() add(C.Player.Name()); add(C.Player.Realm()); add(C.Guild.GuildName()); add(C.Guild.GuildRealm()) end)
+		pcall(function() add(C.Player.Name()); add(C.Player.Realm()); add(C.Guild.GuildName()) end)
+		pcall(function()
+			local realm, raw = C.Guild.GuildRealm()
+			add(raw); add(realm); add(C.Player.Surname())
+		end)
 		pcall(function() for _, row in ipairs(C.Guild.Roster() or {}) do add(row.name) end end)
 	end
 	pcall(function()

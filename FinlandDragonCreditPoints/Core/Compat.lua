@@ -187,14 +187,22 @@ function Player.Name()
 	return str((first("UnitName", "player")))
 end
 
--- Normalized realm name (no spaces), falling back to GetRealmName without spaces.
+-- A realm name as GetNormalizedRealmName writes it: without spaces, hyphens and apostrophes. nil when nothing is left.
+function Compat.NormalizeRealm(realm)
+	return str(realm) and str((realm:gsub("[%s%-']", "")))
+end
+
+-- Normalized realm name (no spaces), falling back to GetRealmName without spaces. nil when the client has no realm.
 function Player.Realm()
-	local v = first("GetNormalizedRealmName")
-	if not str(v) then
-		v = first("GetRealmName")
-		if type(v) == "string" then v = v:gsub("[%s%-']", "") end
-	end
-	return str(v)
+	return str((first("GetNormalizedRealmName"))) or Compat.NormalizeRealm((first("GetRealmName")))
+end
+
+-- The surname of a WoW Forever character: the second result of UnitFullName on a client without realms (with a realm that
+-- result is the realm). nil otherwise. Seen in the game by Azeroth Accord (2026-11-27).
+function Player.Surname()
+	if Player.Realm() then return nil end
+	local values = all("UnitFullName", "player")
+	return values and str(values[2]) or nil
 end
 
 function Player.GUID()
@@ -244,10 +252,12 @@ function Guild.PlayerRank()
 	return nil
 end
 
--- The guild's own realm on connected realms (the 4th result of GetGuildInfo), nil when the client does not say.
+-- The guild's own realm on connected realms (the 4th result of GetGuildInfo), nil when the client does not say:
+-- normalized like Player.Realm, then as the client wrote it (up to 1.0.4 the guild key had it like that).
 function Guild.GuildRealm()
 	local values = all("GetGuildInfo", "player")
-	return values and str(values[4]) or nil
+	local raw = values and str(values[4]) or nil
+	return Compat.NormalizeRealm(raw), raw
 end
 
 function Guild.IsGuildLeader()

@@ -96,6 +96,193 @@ describe("guild key", function()
 	end)
 end)
 
+-- F0.2: the key when the client gives no realm, another spelling of it, or no guild name for a moment.
+local function key() return config():GuildKey() end
+local function guilds() return FinlandDragonCreditPointsDB.global.guilds end
+
+-- A client whose saved data holds `saved` ({ [key] = table }), in the guild "Keepers".
+local function client(saved, player, guild)
+	T.boot(function(M)
+		FinlandDragonCreditPointsDB = { global = { schema = 1, guilds = saved or {} } }
+	end)
+	for k, v in pairs(player or {}) do Mock.player[k] = v end
+	local g = { name = "Keepers" }
+	for k, v in pairs(guild or {}) do g[k] = v end
+	Mock.guild.Set(g)
+	Mock.Reload()
+end
+
+local function saved(mark) return { ledger = { mark = mark } } end
+local function mark(k) local d = guilds()[k]; return d and d.ledger and d.ledger.mark end
+local function count() local n = 0; for _ in pairs(guilds()) do n = n + 1 end return n end
+
+describe("guild key of a client without realms", function()
+	it("is Forever/<guild>, and the data survives /reload", function()
+		client(nil, { realm = "", surname = "Wintermane" })
+		eq(key(), "Forever/Keepers")
+		config():GuildData().season = "s1"
+		Mock.Reload()
+		eq(key(), "Forever/Keepers")
+		eq(config():GuildData().season, "s1")
+		eq(#Mock.errors, 0)
+	end)
+
+	it("the surname is never part of it", function()
+		client(nil, { realm = "", surname = "Wintermane" })
+		Mock.player.surname = "Oakheart"
+		Mock.Reload()
+		eq(key(), "Forever/Keepers")
+	end)
+
+	it("waits for PLAYER_ENTERING_WORLD: a realm that comes late never makes a second copy", function()
+		client({ ["TestRealm/Keepers"] = saved("old") })
+		Mock.player.realm = ""
+		config().guildKey, config().inWorld = nil, false
+		config():UpdateGuildKey()
+		isNil(key())
+		Mock.player.realm = "Test Realm"
+		Mock.Fire("PLAYER_ENTERING_WORLD", true, false)
+		eq(key(), "TestRealm/Keepers")
+		eq(count(), 1)
+	end)
+
+	it("a realm missing for a moment does not change the key", function()
+		client({ ["TestRealm/Keepers"] = saved("old"), ["Forever/Keepers"] = saved("other") })
+		Mock.player.realm = ""
+		falsy(config():UpdateGuildKey())
+		eq(key(), "TestRealm/Keepers")
+	end)
+
+	it("finds what was saved while the client gave a realm; with two tables nothing is guessed", function()
+		client({ ["TestRealm/Keepers"] = saved("old"), ["TestRealm/Others"] = saved("no") }, { realm = "" })
+		eq(key(), "TestRealm/Keepers")
+		eq(config():GuildData().ledger.mark, "old")
+		client({ ["RealmA/Keepers"] = saved("a"), ["RealmB/Keepers"] = saved("b") }, { realm = "" })
+		eq(key(), "Forever/Keepers")
+		eq(mark("RealmA/Keepers"), "a"); eq(mark("RealmB/Keepers"), "b")
+	end)
+
+	it("runs for a while without an error and writes no event", function()
+		client(nil, { realm = "", surname = "Wintermane" }, { members = { { name = "Aurel Oakheart", rank = 0 } }, myRank = 1 })
+		Mock.Advance(120)
+		eq(#Mock.errors, 0)
+		local L = config():GuildData().ledger
+		isNil(L and next(L.events or {}))
+	end)
+end)
+
+describe("guild key: the spelling of the guild's realm", function()
+	local SPELLINGS = { ["Argent Dawn"] = "ArgentDawn", ["Azjol-Nerub"] = "AzjolNerub", ["Quel'Thalas"] = "QuelThalas" }
+
+	it("is normalized for a new guild, the same for every character", function()
+		for raw, realm in pairs(SPELLINGS) do
+			client(nil, nil, { realm = raw })
+			eq(key(), realm .. "/Keepers")
+			client(nil, { realm = raw })
+			eq(key(), realm .. "/Keepers")
+		end
+	end)
+
+	it("data 1.0.4 saved under the client's spelling is found where it is", function()
+		for raw in pairs(SPELLINGS) do
+			client({ [raw .. "/Keepers"] = saved("old") }, nil, { realm = raw })
+			eq(key(), raw .. "/Keepers")
+			eq(config():GuildData().ledger.mark, "old")
+			eq(count(), 1)
+		end
+	end)
+
+	it("a character of the guild's own realm finds the data of one from a connected realm, and the other way round", function()
+		client({ ["Quel'Thalas/Keepers"] = saved("old") }, { realm = "Quel'Thalas" })
+		eq(config():GuildData().ledger.mark, "old")
+		eq(count(), 1)
+		client({ ["QuelThalas/Keepers"] = saved("old") }, nil, { realm = "Quel'Thalas" })
+		eq(config():GuildData().ledger.mark, "old")
+		eq(count(), 1)
+	end)
+
+	it("with data under both, each character keeps the one it used in 1.0.4 and nothing is lost", function()
+		local function both() return { ["Quel'Thalas/Keepers"] = saved("raw"), ["QuelThalas/Keepers"] = saved("norm") } end
+		client(both(), nil, { realm = "Quel'Thalas" })
+		eq(config():GuildData().ledger.mark, "raw")
+		eq(mark("QuelThalas/Keepers"), "norm")
+		client(both(), { realm = "Quel'Thalas" })
+		eq(config():GuildData().ledger.mark, "norm")
+		eq(mark("Quel'Thalas/Keepers"), "raw")
+	end)
+
+	it("every other key of 1.0.4 is the same: the player's realm, and a guild realm already normalized", function()
+		client({ ["TestRealm/Keepers"] = saved("old"), ["ElseRealm/Keepers"] = saved("else") })
+		eq(config():GuildData().ledger.mark, "old")
+		client({ ["TestRealm/Keepers"] = saved("old"), ["ElseRealm/Keepers"] = saved("else") }, nil, { realm = "ElseRealm" })
+		eq(config():GuildData().ledger.mark, "else")
+		-- the same guild name on another realm is another guild
+		client({ ["TestRealm/Keepers"] = saved("old") }, nil, { realm = "ElseRealm" })
+		eq(key(), "ElseRealm/Keepers")
+		-- GetNormalizedRealmName without an answer: GetRealmName, normalized
+		client({ ["TestRealm/Keepers"] = saved("old") })
+		GetNormalizedRealmName = nil
+		config().guildKey = nil
+		config():UpdateGuildKey()
+		eq(key(), "TestRealm/Keepers")
+	end)
+
+	it("a read-only database finds its data under the old spelling and writes nothing", function()
+		client()
+		FinlandDragonCreditPointsDB = { global = { schema = config().SCHEMA + 1, guilds = { ["Quel'Thalas/Keepers"] = saved("old") } } }
+		Mock.guild.Set({ name = "Keepers", realm = "Quel'Thalas" })
+		Mock.Reload()
+		truthy(config():IsReadOnly())
+		eq(config():GuildData().ledger.mark, "old")
+		Mock.guild.Set({ name = "Fresh", realm = "Quel'Thalas" })
+		isNil(config():GuildData())
+		eq(count(), 1)
+	end)
+end)
+
+describe("guild name missing for a moment", function()
+	local function changes()
+		local seen = {}
+		FDCP.Bus:On("GUILD_KEY_CHANGED", function(_, k) seen[#seen + 1] = k or "nil" end)
+		return seen
+	end
+
+	it("while in the guild it does not change the key", function()
+		client()
+		local seen = changes()
+		Mock.guild.nameLate = true
+		Mock.Fire("GUILD_ROSTER_UPDATE", false)
+		eq(key(), "TestRealm/Keepers")
+		Mock.guild.nameLate = nil
+		Mock.Fire("GUILD_ROSTER_UPDATE", false)
+		eq(key(), "TestRealm/Keepers")
+		eq(#seen, 0)
+	end)
+
+	it("at login the key waits for the name and changes once", function()
+		client({ ["TestRealm/Keepers"] = saved("old") })
+		Mock.guild.nameLate = true
+		Mock.Reload()
+		isNil(key())
+		local seen = changes()
+		Mock.guild.nameLate = nil
+		Mock.Fire("GUILD_ROSTER_UPDATE", false)
+		deepEq(seen, { "TestRealm/Keepers" })
+		eq(config():GuildData().ledger.mark, "old")
+		eq(count(), 1)
+	end)
+
+	it("leaving the guild clears the key, also while the name is missing", function()
+		client()
+		Mock.guild.Leave()
+		isNil(key())
+		Mock.guild.Set({ name = "Keepers" })
+		Mock.guild.nameLate = true
+		Mock.guild.Leave()
+		isNil(key())
+	end)
+end)
+
 describe("per-guild data", function()
 	it("two guilds never share a table, and the data survives /reload", function()
 		Mock.guild.Set({ name = "One" }); config():UpdateGuildKey()

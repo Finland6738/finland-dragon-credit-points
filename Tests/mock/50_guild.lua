@@ -14,6 +14,7 @@
 --   Mock.guild.Set{ name=, realm=, ranks={"Guild Master","Officer",...}, myRank=<index, 0 = Guild Master>,
 --                   officerRanks=<highest rank index that counts as officer, default 1>, motd=, info=, tabard=,
 --                   members={ {name=, level=, class=, rank=<index>, online=, zone=, note=, lastOnline={y,m,d,h}} } }
+--   (F0.2) Mock.guild.nameLate = true: IsInGuild() is true and GetGuildInfo gives nothing yet, as it may be at login
 --   Mock.guild.Leave()          the character has no guild
 --   Mock.guild.SetMyRank(i)     changes the rank and fires PLAYER_GUILD_UPDATE and GUILD_ROSTER_UPDATE
 --   (M3-1) Mock.guild.Set{ ..., loading = true }: the roster is not there yet (GetNumGuildMembers 0, no rows, requests
@@ -151,7 +152,7 @@ function IsInGuild() return guild.name ~= nil end
 function Mock.guild.Roster() return guild.name and roster() or {} end
 
 function GetGuildInfo(unit)
-	if unit ~= "player" or not guild.name then return nil end
+	if unit ~= "player" or not guild.name or guild.nameLate then return nil end
 	return guild.name, guild.ranks[guild.myRank], guild.myRank, guild.realm
 end
 

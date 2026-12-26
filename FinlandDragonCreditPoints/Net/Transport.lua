@@ -573,13 +573,18 @@ end
 -- Receiving
 ---------------------------------------------------------------------------------------------------------------------
 
--- true when `sender` ("Name" or "Name-Realm", as the client gives it) is this character.
+-- true when `sender` is this character, as the client gives it: "Name", "Name-Realm" or, on a client without realms (WoW
+-- Forever), "Name Surname" and "Name-Surname".
 function Transport.IsSelf(sender)
 	if type(sender) ~= "string" then return false end
-	local C = compat()
+	local P = compat().Player
+	local me = P.Name()
+	if not me then return false end
+	if sender == me then return true end
+	local surname = P.Surname()
+	if surname then return sender == me .. " " .. surname or sender == me .. "-" .. surname end
 	local name, realm = sender:match("^([^%-]+)%-?(.*)$")
-	if not name or name ~= C.Player.Name() then return false end
-	return realm == "" or realm == C.Player.Realm()
+	return name == me and (realm == "" or realm == P.Realm())
 end
 
 -- The first RAID, GUILD or OFFICER message that comes back (an echo or from someone else) proves that addon messages

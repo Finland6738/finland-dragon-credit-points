@@ -7,6 +7,13 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Fixed
 
 - Timers on WoW Forever: the client's timer handle is a userdata there, not a Lua table, so `Compat.NewTimer` and `Compat.NewTicker` returned `nil` for a timer that was running. Nobody could stop it, and code that keeps one ticker could start another each time (the send queue, the session, the announcements, the roll listener, the session windows and the guild sync). They now always return the addon's own handle, whose `Cancel` silences the callback and stops the client's timer. Found by reading the code; the effect in FDCP was not seen in the game, and the fix was not verified in the game.
+- The key under which a guild's data is saved, `<realm>/<guild>` (part of [#149](https://github.com/Finland6738/finland-dragon-credit-points/issues/149)). Nothing saved is moved, merged or deleted, and the key never travels in a message.
+  - A client that gives no realm (WoW Forever) had no key, so its guild had no data. The realm is now `Forever` there, once the player is in the world; data of the same guild saved while the client gave a realm is used where it is.
+  - The guild's own realm is normalized like the player's (`Quel'Thalas` → `QuelThalas`), so one guild no longer gets two keys. Data that 1.0.4 saved under the client's spelling is still found under that key. If both spellings have data, both stay and each character uses the one it used before.
+  - A guild name, or a realm, missing for a moment while the player is in the guild no longer clears the key and restarts the sync. Leaving the guild still clears it.
+  - On WoW Forever the player's own messages are recognised when the sender carries the surname (`Name Surname`, `Name-Surname`); another player with the same first name is not taken for the player. The `/fdcp debug` report also hides the surname and both spellings of the guild's realm.
+  - **Known limit:** on a client without a realm the player still has no `Name-Realm`, the form in which the ledger writes names, so the addon does not write or sync there yet.
+  - Found by reading the code; neither the defects nor the fix were seen in the game.
 
 ## [1.0.4] - 2026-11-25
 

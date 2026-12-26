@@ -79,13 +79,62 @@ function Config.Migrate(global, from, to, steps)
 	return true, version
 end
 
--- The guild key "<realm>/<guild>" or nil when the player has no guild (or the game does not say).
+-- The guild key "<realm>/<guild>", or nil when the player has no guild (or the game does not say which one yet).
+-- Nothing saved is ever moved, merged or deleted here: this only chooses the key under which the guild's data is.
+Config.NO_REALM = "Forever"   -- the realm of the key on a client without realms (WoW Forever), as in Azeroth Accord
+Config.inWorld = false        -- PLAYER_ENTERING_WORLD was seen: a realm still missing is not a late answer of the login
+
+-- The realm and the guild of a key; nil for anything else.
+local function splitKey(key)
+	if type(key) ~= "string" then return nil end
+	return key:match("^([^/]*)/(.+)$")
+end
+
+local function savedGuilds()
+	return Config.db and Config.db.global.guilds or {}
+end
+
+local function hasData(key)
+	local data = savedGuilds()[key]
+	return type(data) == "table" and next(data) ~= nil
+end
+
+-- The saved keys with data of the guild called `guild` whose realm passes `test`, sorted.
+local function savedKeys(guild, test)
+	local keys = {}
+	for key in pairs(savedGuilds()) do
+		local realm, name = splitKey(key)
+		if name == guild and test(realm) and hasData(key) then keys[#keys + 1] = key end
+	end
+	table.sort(keys)
+	return keys
+end
+
+-- The key of `guild` on a client that gives no realm at all.
+local function keyWithoutRealm(guild)
+	local _, current = splitKey(Config.guildKey)
+	if current == guild then return Config.guildKey end   -- the realm is missing for a moment
+	if not Config.inWorld then return nil end
+	local key = Config.NO_REALM .. "/" .. guild
+	if hasData(key) then return key end
+	local others = savedKeys(guild, function() return true end)
+	return #others == 1 and others[1] or key   -- saved while the client gave a realm; with more than one nothing is guessed
+end
+
 function Config.ComputeGuildKey()
 	local Compat = ns.Compat
 	if not Compat or not Compat.Guild.InGuild() then return nil end
-	local guild, realm = Compat.Guild.GuildName(), Compat.Guild.GuildRealm() or Compat.Player.Realm()
-	if not guild or not realm then return nil end
-	return realm .. "/" .. guild
+	local guild = Compat.Guild.GuildName()
+	if not guild then return Config.guildKey end   -- still in a guild, its name is missing for a moment
+	local realm, raw = Compat.Guild.GuildRealm()
+	realm = realm or Compat.Player.Realm()
+	if not realm then return keyWithoutRealm(guild) end
+	-- 1.0.4 wrote the guild's realm as the client gives it ("Quel'Thalas"): data under that key stays there, and so does
+	-- data that another character of the account saved under another spelling of the same realm.
+	local before, key = (raw or realm) .. "/" .. guild, realm .. "/" .. guild
+	if hasData(before) then return before end
+	if hasData(key) then return key end
+	return savedKeys(guild, function(r) return Compat.NormalizeRealm(r) == realm end)[1] or key
 end
 
 function Config:Setup()
@@ -278,5 +327,8 @@ if FDCP then
 	frame:RegisterEvent("PLAYER_GUILD_UPDATE")
 	frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 	frame:RegisterEvent("GUILD_ROSTER_UPDATE")
-	frame:SetScript("OnEvent", function() if Config.db then Config:UpdateGuildKey() end end)
+	frame:SetScript("OnEvent", function(_, event)
+		if event == "PLAYER_ENTERING_WORLD" then Config.inWorld = true end
+		if Config.db then Config:UpdateGuildKey() end
+	end)
 end

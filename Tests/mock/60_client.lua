@@ -9,7 +9,7 @@
 -- number. GetMaxPlayerLevel and GetAverageItemLevel are "to verify" in the spec.
 --
 -- Configure with Mock.player (kept across Mock.Reload): name, realm (display name, may contain spaces), faction
--- ("Horde" or "Alliance"), level, classFile ("WARRIOR"), locale, maxLevel, loggedIn.
+-- ("Horde" or "Alliance"), surname (F0.2: WoW Forever, together with realm = "": UnitFullName gives it), level, classFile ("WARRIOR"), locale, maxLevel, loggedIn.
 local Mock, H = ...
 local W = Mock.world
 
@@ -57,7 +57,7 @@ function UnitName(unit)
 	if isPlayer(unit) then return player.name, nil end
 end
 function UnitFullName(unit)
-	if isPlayer(unit) then return player.name, GetNormalizedRealmName() end
+	if isPlayer(unit) then return player.name, player.surname or GetNormalizedRealmName() end
 end
 function UnitGUID(unit) if isPlayer(unit) then return player.guid end end
 function UnitLevel(unit) if isPlayer(unit) then return player.level end end

@@ -545,6 +545,32 @@ describe("receive path", function()
 		eq(#seen, 1)
 	end)
 
+	it("WoW Forever: the player's own messages are recognised with and without the surname (F0.2)", function()
+		local seen = listen("NET_MESSAGE")
+		Mock.player.realm, Mock.player.surname = "", "Wintermane"
+		for i, name in ipairs({ "Testchar", "Testchar Wintermane", "Testchar-Wintermane" }) do
+			Mock.chat.Receive("FDCP1", text("OPEN", { s = "x" }), "RAID", name)
+			eq(Tr():Stats().echoes, i, name)
+		end
+		eq(#seen, 0)
+	end)
+
+	it("WoW Forever: another player with the same first name is not the player (F0.2)", function()
+		local seen = listen("NET_MESSAGE")
+		Mock.player.realm, Mock.player.surname = "", "Wintermane"
+		for i, name in ipairs({ "Testchar Oakheart", "Testchar-Oakheart", "Testcharo", "Testchar Wintermanes" }) do
+			Mock.chat.Receive("FDCP1", text("OPEN", { s = "x" }), "RAID", name)
+			eq(#seen, i, name)
+		end
+		eq(Tr():Stats().echoes, 0)
+	end)
+
+	it("with a realm the second result of UnitFullName is not a surname (F0.2)", function()
+		eq(select(2, UnitFullName("player")), "TestRealm")
+		isNil(FDCP.Compat.Player.Surname())
+		falsy(Tr().IsSelf("Testchar TestRealm"))
+	end)
+
 	it("the first message or echo that arrives proves addon messages travel (spike S4)", function()
 		local C = FDCP.Compat
 		eq(C:Feature("addonMessages"), "unknown")
