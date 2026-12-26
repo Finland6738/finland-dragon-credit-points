@@ -30,3 +30,5 @@ FDCP is developed one roadmap step at a time, each step in its own automated Cla
 
 - Positive: one readable, noreply commit per step on `main`; no manual merge work; CI is the gate; the wiki and the docs move with the code.
 - Negative: no human review before merge, so the checks must be good enough to be trusted; a step that only the game can verify reaches `main` unverified, which the changelog makes visible.
+
+**Amendment (2026-12-26).** The owner removed the workflow that ran the tests on every pull request and push (`ci.yml`, jobs *Tests* and *Lua tests*). The same checks now run only on the computer, in `tools/ship_step.py`, before the pull request is opened: the gate of points 4 and 5 is that run, plus the *Docs rule* of the pull request. What is lost is the run on Linux, where file names are case-sensitive; `Tests/run_tests.py` still fails on a TOC line whose case differs from the file.

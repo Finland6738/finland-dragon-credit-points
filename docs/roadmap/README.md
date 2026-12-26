@@ -62,7 +62,7 @@ Step M0-7 (*owner*) folds the results into the analysis and the plan once the ow
 ## Definition of done (every step)
 
 - [ ] The acceptance criteria of the step are met (offline ones ticked; "in game" ones listed as not verified).
-- [ ] `python -I -X utf8 tools/check_docs.py` and, from M1-2 on, `python -X utf8 Tests/run_tests.py` pass locally and in CI.
+- [ ] `python -I -X utf8 tools/check_docs.py` and, from M1-2 on, `python -X utf8 Tests/run_tests.py` pass locally (no workflow runs them).
 - [ ] `CHANGELOG.md` ("Unreleased"), the affected analysis sections and ADRs, both READMEs when features or status change, and `docs/wiki/` in both languages for anything a user can see are updated in the same pull request.
 - [ ] The pull request and the changelog entry list what was **not** verified in the real client.
 - [ ] No personal data; every new API is checked against the Forever dump and guarded by Compat.

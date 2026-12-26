@@ -29,7 +29,7 @@ python -I -X utf8 tools/check_package.py --list
 
 ## Releasing a version
 
-1. Everything merged on `main`, CI green, the in-game checklists passed and their results reported.
+1. Everything merged on `main`, the tests green on the computer (no workflow runs them), the in-game checklists passed and their results reported.
 2. In a normal pull request: promote the changelog with `python -I -X utf8 tools/release_notes.py --promote 1.0.0` (*Unreleased* becomes `## [1.0.0] - <date>`, a new empty *Unreleased* goes on top) and update the status of both READMEs and the wiki. Preview the notes: `python -I -X utf8 tools/release_notes.py v1.0.0`.
 3. Tag the merge commit and push the tag. **Check your git identity first**: an annotated tag records the tagger's email, and the rule here is the GitHub noreply address ([CLAUDE.md](../CLAUDE.md), Privacy).
 
