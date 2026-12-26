@@ -1,5 +1,5 @@
 -- Performance budgets of a long season (M7-5, docs/ANALISI.md §11): 20 raid nights, 40 raiders, hundreds of awards.
--- Time budgets are generous (CI machines vary; they catch an accidental O(n^2), not a few milliseconds); the size and the
+-- Time budgets are generous (machines vary; they catch an accidental O(n^2), not a few milliseconds); the size and the
 -- network budgets are exact counts. The measurements are printed with -v and recorded in docs/ANALISI.md §11.
 local GM, OFFICER = "Testchar-TestRealm", "Bryn-TestRealm"
 local NIGHTS, RAIDERS, AWARDS_PER_NIGHT = 20, 40, 15

@@ -70,7 +70,7 @@ def local_name(element):
 
 def exact_case(path):
     """True when every component of `path` below the repository root has exactly the case on disk (the client is
-    case-insensitive and CI is not: a TOC line that works on Windows must still work on Linux)."""
+    case-insensitive and other systems are not: a TOC line that works on Windows must still work on Linux)."""
     current = ROOT
     for part in os.path.relpath(path, ROOT).split(os.sep):
         if part not in os.listdir(current):

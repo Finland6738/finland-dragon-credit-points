@@ -1,6 +1,6 @@
 """Adapted from Azeroth Accord (tools/fetch_libs.py), same owner, GPL-3.0.
 
-Downloads the libraries pinned in .pkgmeta into FinlandDragonCreditPoints/Libs/ for local development and CI.
+Downloads the libraries pinned in .pkgmeta into FinlandDragonCreditPoints/Libs/ for local development and the tests.
 
 .pkgmeta is the single source of truth: every entry under `externals:` is a GitHub repository at a tag, extracted
 whole into the folder named by the entry. Releases use the BigWigs packager, which reads the same file.
@@ -56,7 +56,7 @@ BACKOFF = 2.0  # seconds before the second attempt, doubled after each failure
 
 
 def fetch_bytes(zip_url, attempts=ATTEMPTS, backoff=BACKOFF, opener=None, sleep=time.sleep):
-    """Reads a URL, retrying with exponential backoff on 429, 5xx and network errors (shared CI runners get rate limited)."""
+    """Reads a URL, retrying with exponential backoff on 429, 5xx and network errors (GitHub rate limits downloads)."""
     opener = opener or (lambda u: urllib.request.urlopen(u, timeout=60))
     for attempt in range(1, attempts + 1):
         try:

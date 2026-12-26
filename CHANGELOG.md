@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-26
+
 ### Fixed
 
 - Timers on WoW Forever: the client's timer handle is a userdata there, not a Lua table, so `Compat.NewTimer` and `Compat.NewTicker` returned `nil` for a timer that was running. Nobody could stop it, and code that keeps one ticker could start another each time (the send queue, the session, the announcements, the roll listener, the session windows and the guild sync). They now always return the addon's own handle, whose `Cancel` silences the callback and stops the client's timer. Found by reading the code; the effect in FDCP was not seen in the game, and the fix was not verified in the game.

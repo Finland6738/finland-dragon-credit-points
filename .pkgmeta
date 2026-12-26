@@ -1,7 +1,7 @@
 # Adapted from Azeroth Accord (.pkgmeta), same owner, GPL-3.0.
 package-as: FinlandDragonCreditPoints
 
-# One source of truth for library versions: tools/fetch_libs.py reads this block for local development and CI;
+# One source of truth for library versions: tools/fetch_libs.py reads this block for local development and the tests;
 # the BigWigs packager reads it for releases. Each entry is a whole repository at a tag, so every library ships with
 # its own licence file.
 externals:

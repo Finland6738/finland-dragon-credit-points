@@ -1817,7 +1817,7 @@ deve voler dire solo aggiungere un file, senza toccare il codice.
 
 - **Nessun testo nel codice.** Ogni stringa visibile (finestre, popup, tooltip, messaggi in chat, motivazioni
   delle proposte, avvisi in `/raid`, nomi di categorie e risposte del preset) passa da una chiave di traduzione
-  (AceLocale). Un controllo in CI fallisce se trova testo scritto direttamente in `UI/` o `Domain/`.
+  (AceLocale). Un controllo locale (`tools/check_docs.py`, eseguito da `ship_step.py`) fallisce se trova testo scritto direttamente in `UI/` o `Domain/`.
 - **File di lingua**: `Locale/enUS.lua` è la base e contiene tutte le chiavi; `Locale/itIT.lua` le traduce. Una
   chiave mancante in una lingua ricade sull'inglese, mai su una chiave vuota. Uno script segnala le chiavi non
   tradotte, così una nuova lingua (`deDE`, `frFR`, `esES`…) si aggiunge con un file e una riga nel TOC.
@@ -1840,7 +1840,7 @@ deve voler dire solo aggiungere un file, senza toccare il codice.
 - **Come è fatto (M1-5).** `Locale/Boot.lua` tiene in memoria **tutte** le lingue (AceLocale ne tiene solo una, quella
   del client): servono sia la lingua personale sia la lingua della gilda. La lingua personale si legge in `Config:Setup`
   (il client carica le SavedVariables dopo i file dell'addon) e vale al `/reload` successivo; `Locale.Guild(chiave, ...)`
-  compone i testi per tutti. `tools/check_locale.py` esegue i controlli di CI di questo paragrafo.
+  compone i testi per tutti. `tools/check_locale.py` esegue i controlli automatici di questo paragrafo (dentro `check_docs.py`).
 
 Documentazione: come in Accord, codice, commenti, commit e ADR in inglese; specifiche e analisi in italiano;
 README e manuale utente in entrambe le lingue.
@@ -2038,7 +2038,7 @@ regole (hanno la loro stringa e i preset); importare un profilo cambia quello in
 | Prontezza del raid: aure segrete o conteggi illeggibili (§4.2) | Basso | Il valore diventa "sconosciuto", mai indovinato; senza aure leggibili la categoria si giudica dalle borse |
 | Prontezza del raid: un client che mente sul proprio stato (§4.2) | Basso | La prontezza è un consiglio senza penalità e non entra nel registro; si risponde solo a chi può chiedere |
 | Regole: un officer con una versione precedente a M8-2 rifiuta un `CONFIG_CHANGED` con la sezione `readiness` (§4.2) | Medio | La sezione non si scrive finché è quella di partenza; chi la cambia chiede prima a tutti gli officer di aggiornare (README, CHANGELOG) |
-| SavedVariables troppo grandi in una season lunga | Basso | Snapshot e compattazione del registro a fine season, archivio esportabile (M6-7: le formazioni di una season chiusa; dimensione stimata in `/fdcp debug`; M7-5: budget verificati in CI da `Tests/test_perf.lua` su una season simulata di 20 serate e 40 raider, circa 250 KB stimati contro il limite di 1 MiB, compattazione al 89%) |
+| SavedVariables troppo grandi in una season lunga | Basso | Snapshot e compattazione del registro a fine season, archivio esportabile (M6-7: le formazioni di una season chiusa; dimensione stimata in `/fdcp debug`; M7-5: budget verificati dai test offline, `Tests/test_perf.lua`, su una season simulata di 20 serate e 40 raider, circa 250 KB stimati contro il limite di 1 MiB, compattazione al 89%) |
 
 ---
 
