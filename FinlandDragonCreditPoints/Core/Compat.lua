@@ -241,8 +241,21 @@ function Guild.InGuild()
 	return false
 end
 
+-- The guild's name as its community has it (C_Club), nil when the client does not say.
+local function clubName()
+	local clubId = first("C_Club.GetGuildClubId")
+	if clubId == nil then return nil end
+	local info = readableCopy((first("C_Club.GetClubInfo", clubId)))
+	return info and str(info.name) or nil
+end
+
+-- The name of the player's guild, nil when unknown. On WoW Forever GetGuildInfo may give none (seen by Azeroth Accord,
+-- 2026-11-27): the guild's community is asked then. Only on a client without realms: with realms a missing name is a late
+-- answer, and the community does not tell the guild's own realm, so the guild key could be a wrong one for a moment.
 function Guild.GuildName()
-	return str((first("GetGuildInfo", "player")))
+	local name = str((first("GetGuildInfo", "player")))
+	if name or Player.Realm() or not Guild.InGuild() then return name end
+	return clubName()
 end
 
 -- guildName, rankName, rankIndex (0 = Guild Master), or nil.
@@ -1355,6 +1368,8 @@ local CAPS = {
 	{ "spec.GetInspectSpecialization", "spec", "C_SpecializationInfo.GetInspectSpecialization", note = "[verify S6b]" },
 	{ "guild.IsInGuild", "guild", "IsInGuild", call = true },
 	{ "guild.GetGuildInfo", "guild", "GetGuildInfo", call = true, args = { "player" } },
+	{ "guild.GetGuildClubId", "guild", "C_Club.GetGuildClubId", call = true, note = "[verify] the guild's name on Forever" },
+	{ "guild.GetClubInfo", "guild", "C_Club.GetClubInfo", note = "[verify] the guild's name on Forever" },
 	{ "guild.IsGuildLeader", "guild", "IsGuildLeader", call = true },
 	{ "guild.IsGuildOfficer", "guild", "C_GuildInfo.IsGuildOfficer", call = true },
 	{ "guild.CanEditOfficerNote", "guild", "C_GuildInfo.CanEditOfficerNote", call = true },

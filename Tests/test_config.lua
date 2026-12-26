@@ -283,6 +283,73 @@ describe("guild name missing for a moment", function()
 	end)
 end)
 
+describe("guild name from the guild's community (WoW Forever)", function()
+	local function forever(saved)
+		client(saved, { realm = "", surname = "Wintermane" })
+		Mock.guild.nameLate = true
+		Mock.Reload()
+	end
+
+	it("gives the key when GetGuildInfo gives no name, and the data is the same once it does", function()
+		forever()
+		eq(key(), "Forever/Keepers")
+		config():GuildData().season = "s1"
+		Mock.guild.nameLate = nil
+		Mock.Reload()
+		eq(key(), "Forever/Keepers")
+		eq(config():GuildData().season, "s1")
+		eq(count(), 1)
+	end)
+
+	it("a community that comes late: the key follows at the next roster event", function()
+		client(nil, { realm = "" })
+		Mock.guild.nameLate = true
+		Mock.Reload()
+		local real = C_Club.GetGuildClubId
+		config().guildKey = nil
+		C_Club.GetGuildClubId = function() return nil end
+		config():UpdateGuildKey()
+		isNil(key())
+		C_Club.GetGuildClubId = real
+		Mock.Fire("GUILD_ROSTER_UPDATE", false)
+		eq(key(), "Forever/Keepers")
+	end)
+
+	it("GetGuildInfo comes first, and without a guild the community is not asked", function()
+		client(nil, { realm = "" })
+		Mock.club.name = "Oldname"
+		eq(FDCP.Compat.Guild.GuildName(), "Keepers")
+		Mock.guild.Leave()
+		C_Club.GetGuildClubId = function() error("asked") end
+		isNil(FDCP.Compat.Guild.GuildName())
+		isNil(key())
+	end)
+
+	it("with a realm it is not asked: the guild's own realm would be missing from the key", function()
+		client({ ["ElseRealm/Keepers"] = saved("old") }, nil, { realm = "ElseRealm" })
+		Mock.guild.nameLate = true
+		Mock.Reload()
+		isNil(key())
+		Mock.guild.nameLate = nil
+		Mock.Fire("GUILD_ROSTER_UPDATE", false)
+		eq(config():GuildData().ledger.mark, "old")
+		eq(count(), 1)
+	end)
+
+	it("a client without C_Club, or with an empty or failing answer, has no key and no error", function()
+		for _, fake in ipairs({ false, { GetGuildClubId = function() return 1 end, GetClubInfo = function() return nil end },
+			{ GetGuildClubId = function() return 1 end, GetClubInfo = function() return { name = "" } end },
+			{ GetGuildClubId = function() error("no") end } }) do
+			forever()
+			C_Club = fake or nil
+			config().guildKey = nil
+			config():UpdateGuildKey()
+			isNil(key())
+			eq(#Mock.errors, 0)
+		end
+	end)
+end)
+
 describe("per-guild data", function()
 	it("two guilds never share a table, and the data survives /reload", function()
 		Mock.guild.Set({ name = "One" }); config():UpdateGuildKey()

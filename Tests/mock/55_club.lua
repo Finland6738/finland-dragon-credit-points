@@ -8,6 +8,7 @@
 -- Members come from the guild mock (Tests/mock/50_guild.lua): Mock.guild.Roster(). Whether the server FILLS the fields
 -- Accord hopes for is the open question of M0 check S2, so it is a switch (kept across Mock.Reload):
 --   Mock.club.fill = { professions = false, discord = false, guid = true, bnet = false }
+--   Mock.club.name             the guild's name as the community has it (default: the guild's, also while GetGuildInfo gives none)
 --   Mock.club.friendRequests   member ids passed to SendBattleTagFriendRequest
 local Mock, H = ...
 local W = Mock.world
@@ -30,7 +31,7 @@ end
 function C_Club.GetClubInfo(clubId)
 	if clubId ~= GUILD_CLUB_ID or not IsInGuild() then return nil end
 	local roster = Mock.guild.Roster()
-	return { clubId = clubId, name = (GetGuildInfo("player")), description = "", broadcast = "", clubType = 2, avatarId = 0,
+	return { clubId = clubId, name = club.name or Mock.guild.name, description = "", broadcast = "", clubType = 2, avatarId = 0,
 		memberCount = #roster }
 end
 
