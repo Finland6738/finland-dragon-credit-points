@@ -39,6 +39,44 @@ describe("guarded calls", function()
 		eq(b, 7)
 	end)
 
+	it("returns every value, the ones after a nil too (F0.3)", function()
+		Holey = function() return 1, nil, 3, nil, nil, 6, nil, nil, 9 end
+		local function pack(...) return { n = select("#", ...), ... } end
+		local got = pack(compat().Call("Holey"))
+		eq(got.n, 10)
+		eq(got[1], "available")
+		for i = 1, 9 do eq(got[i + 1], i % 3 == 0 and i or (i == 1 and 1 or nil), "value " .. i) end
+		Holey = function() return 1, nil, 3, nil, nil, 6, nil, nil, 9, nil, nil end
+		got = pack(compat().Call("Holey"))
+		eq(got.n, 12, "the nils at the end are values too")
+		eq(got[10], 9)
+	end)
+
+	it("reads the master looter of a raid member without a role (F0.3)", function()
+		GetRaidRosterInfo = function()
+			return "Aurel", 2, 1, 60, "Mage", "MAGE", "Orgrimmar", true, false, nil, true, nil
+		end
+		local row = compat().Group.RaidRosterRow(1)
+		eq(row.isML, true)
+		eq(row.online, true)
+	end)
+
+	it("reads the quality of a loot slot of an item (no currency id, F0.3)", function()
+		GetLootSlotLink = function() return ITEM_A end
+		GetLootSlotInfo = function() return 134400, "Crown of Embers", 1, nil, 4, false, false, nil, nil end
+		local s = compat().Loot.Slot(1)
+		eq(s.quality, 4)
+		eq(s.locked, false)
+		eq(s.isCurrency, false)
+	end)
+
+	it("reads every source of a loot slot, whatever the holes (F0.3)", function()
+		GetLootSlotLink = function() return ITEM_A end
+		GetLootSourceInfo = function() return "Creature-0-1", nil, Mock.SECRET, 1, "Creature-0-2", 3, "Creature-0-3", nil end
+		deepEq(compat().Loot.Slot(1).sources, { { guid = "Creature-0-1", quantity = 1 }, { guid = "Creature-0-2", quantity = 3 },
+			{ guid = "Creature-0-3", quantity = 1 } })
+	end)
+
 	it("IsSecret and Readable never look inside a secret", function()
 		truthy(compat().IsSecret(Mock.SECRET))
 		falsy(compat().IsSecret("text"))

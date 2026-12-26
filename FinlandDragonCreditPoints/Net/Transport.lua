@@ -10,6 +10,8 @@
 --
 -- Rules (all numbers are fields of Transport and are read on every use):
 --   * one message per GAP[dist] seconds on each distribution; ChatThrottleLib paces the bytes below that;
+--   * one message of several pieces at a time to each destination (distribution, and the target of a whisper), until
+--     every piece of it has been answered, or none has been for STALL seconds (see "Destinations" below);
 --   * RATE[type] = { count, seconds }: at most that many messages of the type (HELLO: one per five minutes);
 --     messages sent with the same opts.rateGroup count once;
 --   * nothing is handed to the client during a chat lockdown, an addon restriction or a boss encounter: the messages
@@ -32,7 +34,7 @@ local Transport = {}
 ns.Transport, ns.modules.Transport = Transport, Transport
 
 local type, pairs, ipairs, pcall, tostring, tonumber = type, pairs, ipairs, pcall, tostring, tonumber
-local sub, match = string.sub, string.match
+local sub, match, lower = string.sub, string.match, string.lower
 local tinsert, tremove, sort = table.insert, table.remove, table.sort
 
 local function log(level, code, ...) if ns.Log then ns.Log[level]("Transport", code, ...) end end
@@ -50,6 +52,7 @@ Transport.TICK = 0.2              -- pass interval of the queue while it holds m
 Transport.QUEUE_MAX = 200         -- pending messages (all distributions together)
 Transport.LOCKDOWN_RECHECK = 1    -- seconds to wait after the client refused a message with "lockdown"
 Transport.SAVED_MAX_AGE = 86400   -- a saved message older than this (server time) is not sent again
+Transport.STALL = 120             -- seconds without an answered piece before a busy destination is given free
 Transport.RATE = { HELLO = { 1, 300 } }   -- type -> { count, seconds }
 
 Transport.DISTS = { RAID = true, GUILD = true, OFFICER = true, WHISPER = true }
@@ -112,6 +115,7 @@ local function resetState()
 	state = {
 		queue = {}, seq = 0, keys = {},            -- pending items sorted by (rank, seq); key -> item
 		inflight = 0, ticker = nil,
+		busy = {},                                 -- destination -> the long message leaving to it (see "Destinations")
 		lastAt = {}, typeLog = {}, holdUntil = {},
 		held = nil, readOnly = false,                -- why nothing is handed to the client right now
 		newerNotified = false,
@@ -164,40 +168,71 @@ function Transport.Frame(text)
 	return chunks
 end
 
--- Default wire: wire(prio, text, dist, target, done). `done(result)` is called once: the result code of the client
--- (0 = accepted), the first refusal of a multipart message, or a string when the message never reached the client.
--- Messages are handed to ChatThrottleLib directly (not through AceComm's send) because AceComm's callback loses the
--- result code. The test suite replaces this function.
-function Transport.wire(prio, text, dist, target, done)
+-- Default wire: wire(prio, text, dist, target, done, progress). `done(result)` is called once, when every piece given to
+-- ChatThrottleLib has been answered (the others of a refused message still leave): the result code of the client
+-- (0 = accepted), the first refusal, or a string when the message did not reach the client. `progress(refused)`, when
+-- given, is called for each answered piece. Messages are handed to ChatThrottleLib directly (not through AceComm's send)
+-- because AceComm's callback loses the result code. The test suite replaces this function.
+function Transport.wire(prio, text, dist, target, done, progress)
 	local CTL = compat().Resolve("ChatThrottleLib")
 	if type(CTL) ~= "table" or type(CTL.SendAddonMessage) ~= "function" then return done("nolib") end
 	local chunks = Transport.Frame(text)
-	local reported, count = false, 0
+	local reported, handed, answered, refusal = false, nil, 0, nil
+	local function settle()   -- `handed` is nil while pieces are still being given: the library may answer at once
+		if reported or not handed or answered < handed then return end
+		reported = true
+		done(refusal or CODES.Success)
+	end
 	local function onChunk(_, didSend, sendResult)
-		if reported then return end
-		count = count + 1
+		answered = answered + 1
 		local result = sendResult
 		if type(result) ~= "number" then
 			-- an old ChatThrottleLib reports nothing (taken as sent), a newer one a boolean or the code
 			if didSend == false then result = CODES.GeneralError else result = CODES.Success end
 		end
-		if result ~= CODES.Success then
-			reported = true
-			return done(result)
-		end
-		if count >= #chunks then
-			reported = true
-			return done(CODES.Success)
-		end
+		if result ~= CODES.Success then refusal = refusal or result end
+		if progress then progress(refusal ~= nil) end
+		settle()
 	end
 	local queueName = Transport.PREFIX .. "\t" .. dist
+	local count = 0
 	for _, chunk in ipairs(chunks) do
 		local ok, err = pcall(CTL.SendAddonMessage, CTL, prio, Transport.PREFIX, chunk, dist, target, queueName, onChunk, #chunk)
 		if not ok then
-			if not reported then reported = true; done("error: " .. tostring(err):sub(1, 80)) end
-			return
+			refusal = refusal or ("error: " .. tostring(err):sub(1, 80))
+			break
 		end
+		count = count + 1
 	end
+	handed = count
+	settle()
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Destinations
+--
+-- AceComm puts the pieces of a long message together by prefix, distribution and sender, with no message number, and
+-- ChatThrottleLib sends the pieces of different priorities in turns: two long messages to one destination would cross and
+-- both be lost (issue 145). So a destination takes one long message at a time, whatever its priority; the others wait in
+-- the queue, and the other destinations go on.
+--
+-- A message of one piece does not wait for it: AceComm delivers it at once and leaves the pieces it is gathering alone.
+-- But it never passes a waiting message of its own priority to the same destination: ChatThrottleLib keeps that order,
+-- and the session protocol numbers its messages. For the same reason, once a piece is refused its priority waits until
+-- the whole message is answered and queued again.
+---------------------------------------------------------------------------------------------------------------------
+local function destination(item)
+	return item.target and (item.dist .. "\t" .. lower(item.target)) or item.dist
+end
+
+-- The long message leaving to `dest`, or nil: nothing, or nothing answered for STALL seconds.
+local function leaving(dest, t)
+	local hold = state.busy[dest]
+	if hold and t - hold.at >= Transport.STALL then
+		state.busy[dest], hold = nil, nil
+		log("info", "STALLED", plain(dest:match("^%a+")))
+	end
+	return hold
 end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -306,6 +341,7 @@ function Transport:Held() return state.held end
 
 -- Adds a ready item (from Send or from the saved outbox) to the queue, applying the key and the size bound.
 local function enqueue(item)
+	item.long = #Transport.Frame(item.payload) > 1
 	local old = item.key and state.keys[item.key]
 	if old then drop(old, "replaced") end   -- only the latest message per key is kept
 	local queue = state.queue
@@ -401,6 +437,7 @@ end
 
 -- The first message that may go now, in priority order; nil when none may.
 local function pick(t, current, inRaid)
+	local waiting   -- destination and priority of the messages that wait for a long one: later ones stay behind them
 	for _, item in ipairs(state.queue) do
 		local gap = Transport.GAP[item.dist] or 1
 		local last = state.lastAt[item.dist]
@@ -409,6 +446,16 @@ local function pick(t, current, inRaid)
 			and (item.guild == nil or item.guild == current)
 			and (item.dist ~= "RAID" or inRaid)
 		if ok and not rateFits(item, t) then ok = false end
+		if ok then
+			local dest = destination(item)
+			local order, hold = dest .. "\t" .. item.prio, leaving(dest, t)
+			if waiting and waiting[order] then
+				ok = false
+			elseif hold and (item.long or (hold.refused and hold.prio == item.prio)) then
+				ok, waiting = false, waiting or {}
+				waiting[order] = true
+			end
+		end
 		if ok then return item end
 	end
 	return nil
@@ -467,11 +514,19 @@ local function dispatch(item, t)
 	end
 	state.inflight = state.inflight + 1
 	local answered = false
+	local dest, hold, progress = destination(item), nil, nil
+	if item.long then
+		hold = { prio = item.prio, at = t }
+		state.busy[dest] = hold
+		progress = function(refused) hold.at, hold.refused = now(), refused end
+	end
 	Transport.wire(item.prio, item.payload, item.dist, item.target, function(result)
 		if answered then return end
 		answered = true
+		-- only its own hold: after a stall or a reset the destination may be another message's
+		if hold and state.busy[dest] == hold then state.busy[dest] = nil end
 		onResult(item, result)
-	end)
+	end, progress)
 end
 
 -- Why the client may not take a message now: "lockdown", the name of an active addon restriction, "encounter" while a

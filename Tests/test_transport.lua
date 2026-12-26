@@ -720,3 +720,271 @@ describe("through ChatThrottleLib and the mock client", function()
 		eq(#Mock.errors, 0)
 	end)
 end)
+
+-- F0.3 (issue 145): AceComm puts the pieces of a long message together by prefix, channel and sender, without an id,
+-- so one client must never have two long messages leaving to the same destination. The receiver of these tests is the
+-- real AceComm-3.0 of the addon (the one 1.0.4 listens with), and the sender runs the real ChatThrottleLib.
+describe("long messages to one destination (F0.3)", function()
+	-- text that deflate cannot shrink much
+	local function noise(n, seed)
+		local out = {}
+		for i = 1, n do
+			seed = (seed * 48271) % 2147483647   -- every product stays exact in a double
+			out[i] = string.char(33 + math.floor(seed / 65536) % 90)
+		end
+		return table.concat(out)
+	end
+	local function long(seed, t) return { t = t or "REC", s = noise(2500, seed), r = {} } end
+	local function snap(seed) return { t = "SNAP", d = { noise(2500, seed) } } end
+
+	-- ChatThrottleLib past its hard start and with no bandwidth saved up: every piece waits in its queues, where the
+	-- priorities take turns
+	local function congested()
+		types()
+		truthy(#Tr().Frame(Codec():Encode("REC", long(1))) >= 8, "the long messages of these tests have many pieces")
+		Mock.Advance(6)
+		ChatThrottleLib.avail, ChatThrottleLib.LastAvailUpdate = 0, GetTime()
+	end
+
+	local function guilded() Mock.guild.Set({ name = "G", myRank = 1 }) end
+
+	-- what a client that gathers as AceComm does gets from the accepted pieces of one destination
+	local function received(dist, target)
+		local seen = listen("NET_MESSAGE")
+		for _, e in ipairs(Mock.chat.SentWithPrefix("FDCP1")) do
+			if e.chatType == dist and e.target == target then Mock.chat.Receive("FDCP1", e.message, dist, "Other-Realm") end
+		end
+		local bySize = {}
+		for _, args in ipairs(seen) do
+			local m = args[1]
+			bySize[#bySize + 1] = m.t .. ":" .. (m.s or (m.d and m.d[1]) or "")
+		end
+		table.sort(bySize)
+		return bySize
+	end
+
+	local function keys(...)
+		local out = {}
+		for i = 1, select("#", ...) do
+			local m = select(i, ...)
+			out[i] = m.t .. ":" .. (m.s or (m.d and m.d[1]) or "")
+		end
+		table.sort(out)
+		return out
+	end
+
+	-- no long message starts, refused pieces included, while another to the same destination has not ended
+	local function neverCrossed(dist, target)
+		local open = false
+		for i, e in ipairs(Mock.chat.attempts) do
+			if e.prefix == "FDCP1" and e.chatType == dist and e.target == target then
+				local first = e.message:byte(1)
+				if first == 1 then
+					falsy(open, "piece " .. i .. " starts a second long message")
+					open = true
+				elseif first == 3 then
+					open = false
+				end
+			end
+		end
+	end
+
+	for _, other in ipairs({ "ALERT", "NORMAL" }) do
+		it("a long BULK and a long " .. other .. " whisper to one player both arrive whole", function()
+			congested()
+			local a, b = snap(1), long(2)
+			Tr():Send("WHISPER", a, { target = "Friend-Realm" })
+			Mock.Advance(0.5)
+			Tr():Send("WHISPER", b, { target = "Friend-Realm", prio = other })
+			Mock.Advance(40)
+			deepEq(received("WHISPER", "Friend-Realm"), keys(a, b))
+			neverCrossed("WHISPER", "Friend-Realm")
+			eq(Tr():Stats().sent, 2)
+		end)
+
+		it("a long BULK and a long " .. other .. " message on RAID both arrive whole", function()
+			inRaid()
+			congested()
+			local a, b = snap(3), long(4)
+			Tr():Send("RAID", a)
+			Mock.Advance(1)
+			Tr():Send("RAID", b, { prio = other })
+			Mock.Advance(40)
+			deepEq(received("RAID"), keys(a, b))
+			neverCrossed("RAID")
+		end)
+	end
+
+	it("a refused piece in the middle, then the retry and another message: nothing crosses", function()
+		guilded()
+		congested()
+		local a, b = snap(5), long(6)
+		Mock.chat.QueueResults(R.Success, R.ChannelThrottle)
+		Tr():Send("GUILD", a)
+		Mock.Advance(1.5)
+		Tr():Send("GUILD", b, { prio = "ALERT" })
+		Mock.Advance(60)
+		deepEq(received("GUILD"), keys(a, b))
+		neverCrossed("GUILD")
+		local st = Tr():Stats()
+		eq(st.throttled, 1); eq(st.retried, 1); eq(st.sent, 2); eq(st.failed, 0); eq(st.inflight, 0)
+	end)
+
+	it("a message refused for good is reported only when its last piece has left", function()
+		guilded()
+		congested()
+		local a, b = snap(7), long(8)
+		local why, left
+		Mock.chat.QueueResults(R.Success, R.TargetOffline)
+		Tr():Send("WHISPER", a, { target = "F", onFail = function(r) why, left = r, #Mock.chat.attempts end })
+		Mock.Advance(0.5)
+		Tr():Send("WHISPER", b, { target = "F", prio = "ALERT" })
+		Mock.Advance(40)
+		eq(why, "TargetOffline")
+		eq(left, #Tr().Frame(Codec():Encode(a.t, a)), "every piece had been answered")
+		deepEq(received("WHISPER", "F"), keys(b))
+		neverCrossed("WHISPER", "F")
+	end)
+
+	it("an error of the library stops the message, and the destination frees once the handed pieces left", function()
+		guilded()
+		congested()
+		local real, calls = ChatThrottleLib.SendAddonMessage, 0
+		ChatThrottleLib.SendAddonMessage = function(...)
+			calls = calls + 1
+			if calls == 3 then error("library broke") end
+			return real(...)
+		end
+		local a, b = snap(9), long(10)
+		local why
+		Tr():Send("GUILD", a, { onFail = function(r) why = r end })
+		Mock.Advance(0.3)
+		isNil(why, "two pieces are still in the library")
+		Tr():Send("GUILD", b, { prio = "ALERT" })
+		Mock.Advance(40)
+		contains(why, "library broke")
+		deepEq(received("GUILD"), keys(b))
+	end)
+
+	it("two destinations do not wait for each other; a second long message to one of them does", function()
+		inRaid()
+		guilded()
+		local W = fakeWire({ "hold", "hold", "hold", "hold" })
+		Tr():Send("WHISPER", long(11), { target = "Anna" })
+		Tr():Send("WHISPER", long(12), { target = "Anna" })
+		Tr():Send("WHISPER", long(13), { target = "Boris" })
+		Tr():Send("RAID", long(14))
+		Tr():Send("GUILD", long(15))
+		Mock.Advance(3)
+		local to = {}
+		for i, c in ipairs(W.calls) do to[i] = c.target or c.dist end
+		table.sort(to)
+		deepEq(to, { "Anna", "Boris", "GUILD", "RAID" })
+		eq(Tr():Pending("WHISPER"), 1)
+		for i, c in ipairs(W.calls) do if c.target == "Anna" then W.answer(i, R.Success) end end
+		Mock.Advance(1)
+		eq(#W.calls, 5)
+		eq(W.calls[5].target, "Anna")
+	end)
+
+	it("a message of one piece passes, but never ahead of a waiting one of its own priority", function()
+		local W = fakeWire({ "hold" })
+		guilded()
+		Tr():Send("GUILD", long(16))                                     -- leaving, not answered yet
+		Mock.Advance(1.2)
+		Tr():Send("GUILD", long(17), { prio = "ALERT" })                 -- waits for the destination
+		Tr():Send("GUILD", { t = "OPEN", s = "after" })                  -- ALERT: behind the one that waits
+		Tr():Send("GUILD", { t = "REC", s = "other", r = {} })           -- NORMAL: passes
+		Mock.Advance(5)
+		eq(#W.calls, 2)
+		eq(W.msg(2).s, "other")
+		W.answer(1, R.Success)
+		Mock.Advance(3)
+		eq(#W.calls, 4)
+		eq(#W.msg(3).s, 2500)
+		eq(W.msg(4).s, "after")
+	end)
+
+	it("after a refused piece, its priority waits for the retry, so the order stays", function()
+		guilded()
+		types()
+		local progress, done
+		local out = {}
+		Tr().wire = function(_, text, _, _, finish, answered)
+			out[#out + 1] = (Codec():Decode(text)).s
+			if #out == 1 then done, progress = finish, answered return end
+			finish(R.Success)
+		end
+		local a = long(18, "OPEN")
+		Tr():Send("GUILD", a)
+		Mock.Advance(1.2)
+		progress(true)                                  -- a piece was refused; others are still to be answered
+		Tr():Send("GUILD", { t = "OPEN", s = "next" })
+		Mock.Advance(3)
+		eq(#out, 1)
+		done(R.ChannelThrottle)
+		Mock.Advance(10)
+		deepEq(out, { a.s, a.s, "next" })
+	end)
+
+	it("a destination whose pieces are never answered frees after the stall time", function()
+		guilded()
+		local W = fakeWire({ "hold", "hold" })
+		Tr():Send("GUILD", long(19))
+		Mock.Advance(1.2)
+		Tr():Send("GUILD", long(20))
+		Mock.Advance(Tr().STALL - 2)
+		eq(#W.calls, 1)
+		Mock.Advance(2)
+		eq(#W.calls, 2)
+		-- the late answer of the first one does not free the destination of the second
+		W.answer(1, R.Success)
+		Tr():Send("GUILD", long(21))
+		Mock.Advance(3)
+		eq(#W.calls, 2)
+		W.answer(2, R.Success)
+		Mock.Advance(1)
+		eq(#W.calls, 3)
+	end)
+
+	it("every answered piece restarts the stall time", function()
+		guilded()
+		types()
+		local calls, answered = 0, nil
+		Tr().wire = function(_, _, _, _, _, progress)
+			calls = calls + 1
+			answered = answered or progress
+		end
+		Tr():Send("GUILD", long(22))
+		Mock.Advance(1.2)
+		Tr():Send("GUILD", long(23))
+		Mock.Advance(Tr().STALL - 10)
+		answered(false)
+		Mock.Advance(Tr().STALL - 10)
+		eq(calls, 1)
+		Mock.Advance(20)
+		eq(calls, 2)
+	end)
+
+	it("a reset and a /reload free every destination", function()
+		guilded()
+		local W = fakeWire({ "hold" })
+		Tr():Send("GUILD", long(24))
+		Mock.Advance(1.2)
+		Tr():Reset()
+		Tr():Send("GUILD", long(25))
+		Mock.Advance(1.2)
+		eq(#W.calls, 2)
+
+		W = fakeWire({ "hold" })
+		Tr():Send("GUILD", long(26))
+		Mock.Advance(1.2)
+		Tr():Send("GUILD", long(27))
+		Mock.Advance(1)
+		eq(#W.calls, 1)
+		Mock.Reload()
+		local after = fakeWire()
+		Mock.Advance(3)
+		eq(#after.calls, 1, "the waiting one was saved and goes out")
+	end)
+end)

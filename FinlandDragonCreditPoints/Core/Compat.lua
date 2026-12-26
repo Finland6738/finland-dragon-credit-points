@@ -90,12 +90,15 @@ local function restrictedMessage(message)
 		or message:find("blocked", 1, true) or message:find("lockdown", 1, true)
 end
 
+-- Every value with its count: "#" stops at any nil hole, and many client calls leave nils in the middle and at the end.
+local function pack(...) return { n = select("#", ...), ... } end
+
 -- Runs fn(...) under pcall. Returns state, detail, count, values-table. A secret result is dropped (nil) and the
 -- state becomes restricted; an error that talks about restrictions is restricted, any other error is error.
 local function run(fn, ...)
 	if type(fn) ~= "function" then return MISSING, "not a function", 0, {} end
-	local packed = { pcall(fn, ...) }
-	local n = #packed
+	local packed = pack(pcall(fn, ...))
+	local n = packed.n
 	if not packed[1] then
 		local message = IsSecret(packed[2]) and "secret error" or tostring(packed[2])
 		return restrictedMessage(message) and RESTRICTED or ERROR, message:sub(1, 120), 0, {}
@@ -708,9 +711,9 @@ function Loot.Slot(slot)
 	end
 	local has, hasState = first("LootSlotHasItem", slot)
 	if hasState == AVAILABLE then out.hasItem = has and true or false end
-	local sources = readable("GetLootSourceInfo", slot)
+	local sources, count = readable("GetLootSourceInfo", slot)
 	if sources then
-		for i = 1, #sources - 1, 2 do
+		for i = 1, count - 1, 2 do   -- guid, quantity pairs; a missing or hidden one leaves a hole
 			local guid = str(sources[i])
 			if guid then out.sources[#out.sources + 1] = { guid = guid, quantity = num(sources[i + 1]) or 1 } end
 		end
