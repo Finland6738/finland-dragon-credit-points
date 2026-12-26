@@ -95,7 +95,7 @@ function ReadinessCheck:Request()
 		return nil, why
 	end
 	self.lastAt = now()
-	ns.Compat.After(self.TIMEOUT + 0.05, function() emit("READINESS_CHANGED", self:Summary()) end)
+	ns.Timers:After(self.TIMEOUT + 0.05, function() emit("READINESS_CHANGED", self:Summary()) end)
 	emit("READINESS_CHANGED", self:Summary())
 	return q
 end

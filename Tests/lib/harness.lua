@@ -228,6 +228,12 @@ if cfg.goldenDir then
 	end)
 end
 
+-- LoadInGame("path/from/the/repository.lua", ...) runs a file that the addon does not load inside the game's environment,
+-- with the arguments given: AceComm-3.0, which other addons bring, or an older version of a module of this addon.
+rawset(testEnv, "LoadInGame", function(path, ...)
+	return loadChunk(cfg.rootDir .. "/" .. path, path)(...)
+end)
+
 local currentSetups = {}
 T.log = function(...)
 	local parts = { ... }

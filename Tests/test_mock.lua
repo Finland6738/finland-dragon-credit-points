@@ -174,6 +174,7 @@ describe("chat", function()
 
 	it("ChatThrottleLib (through AceComm) sends through C_ChatInfo as frames pass", function()
 		Mock.guild.Set({ name = "G" })
+		LoadInGame("FinlandDragonCreditPoints/Libs/Ace3/AceComm-3.0/AceComm-3.0.lua")   -- the addon loads only ChatThrottleLib
 		local AceComm = LibStub("AceComm-3.0")
 		AceComm:SendCommMessage("AzAccord", "queued", "GUILD")
 		Mock.Advance(2)

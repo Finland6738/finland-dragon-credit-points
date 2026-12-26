@@ -834,10 +834,10 @@ function Session:RequestSync(target, tries)
 		item, why = ns.Transport:Send("RAID", msg, { key = "SSYNCQ", prio = "ALERT" })
 	end
 	tries = (tries or 1) + 1
-	if target and tries <= Session.SYNC_TRIES and ns.Compat then
+	if target and tries <= Session.SYNC_TRIES and ns.Timers then
 		local token = {}
 		self.syncToken = token
-		ns.Compat.After(Session.SYNC_RETRY, function()
+		ns.Timers:After(Session.SYNC_RETRY, function()
 			if self.syncToken == token and self.syncAt == t then self:RequestSync(target, tries) end
 		end)
 	end

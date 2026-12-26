@@ -128,7 +128,7 @@ end
 function GuildRanks.Schedule()
 	if GuildRanks.scheduled then return end
 	GuildRanks.scheduled = true
-	if not C().After(GuildRanks.DEBOUNCE, GuildRanks.ScanNow) then GuildRanks.ScanNow() end
+	if not ns.Timers:After(GuildRanks.DEBOUNCE, GuildRanks.ScanNow) then GuildRanks.ScanNow() end
 end
 
 -- Asks for the roster, and again every RETRY seconds while no roster was read and the player is in a guild.
@@ -136,7 +136,7 @@ function GuildRanks.Request()
 	if GuildRanks.seen or not C().Guild.InGuild() then return end
 	C().Guild.RequestRoster()
 	if not GuildRanks.retrying then
-		GuildRanks.retrying = C().After(GuildRanks.RETRY, function()
+		GuildRanks.retrying = ns.Timers:After(GuildRanks.RETRY, function()
 			GuildRanks.retrying = false
 			GuildRanks.Request()
 		end)

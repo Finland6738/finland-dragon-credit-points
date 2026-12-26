@@ -152,7 +152,7 @@ end
 
 function Announcer:Arm()
 	if self.ticker then return end
-	self.ticker = Compat().NewTicker(1, function() self:Flush() end)
+	self.ticker = ns.Timers:Every(1, function() self:Flush() end)
 end
 
 function Announcer:Disarm()

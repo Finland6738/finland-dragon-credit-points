@@ -17,7 +17,8 @@ Finland Dragon Credit Points (FDCP, `/fdcp`) is a WoW: Forever addon (Interface 
 - User manual: `docs/wiki/` (the only source of the GitHub wiki, [ADR 0002](docs/adr/0002-github-wiki-generated-from-docs-wiki.md)).
 - Spike: `docs/spike/` (in-game procedure and results) and the probe addon in `tools/probe/` (from M0-1).
 - WoW Forever API dump: `../WoW-Addons/docs/api.json` (build 1.60.1.70170). **Consult only**, never copy it into this repository. Every new API is checked there and guarded by `Core/Compat.lua`.
-- Sister project to copy foundations from: `../azeroth-accord` (same owner, GPL-3.0): `Core/Compat.lua` (guarded calls, secret values, restrictions), the send queue with lockdown wait, the versioned protocol, the offline test rig with `lupa` and the mock client, `tools/` and CI. Copy and adapt (rename identifiers, prefixes, SavedVariables, env vars); the two addons stay independent in game. Accord reads FDCP only through the public read-only API `FinlandDragonCreditPointsAPI` ([ADR 0009](docs/adr/0009-public-read-only-api.md), `App/PublicAPI.lua`); keep it backward compatible and bump `API_VERSION` only on a breaking change.
+- Shared library: AzerothLib ([ADR 0012](docs/adr/0012-network-base-from-a-shared-library.md); MIT, `../azeroth-lib`, embedded in `Libs/AzerothLib` from the tag in `.pkgmeta`): the event bus (`ns.Bus`), the timers (`ns.Timers`) and the wire below the send queue (`AzerothLib-Comm-1.0`). Never copy or change a module here; a defect is fixed there and comes with a new tag.
+- Sister project to copy the other foundations from: `../azeroth-accord` (same owner, GPL-3.0): `Core/Compat.lua` (guarded calls, secret values, restrictions), the versioned protocol, the offline test rig with `lupa` and the mock client, `tools/` and CI. Copy and adapt (rename identifiers, prefixes, SavedVariables, env vars); the two addons stay independent in game. Accord reads FDCP only through the public read-only API `FinlandDragonCreditPointsAPI` ([ADR 0009](docs/adr/0009-public-read-only-api.md), `App/PublicAPI.lua`); keep it backward compatible and bump `API_VERSION` only on a breaking change.
 
 ## Git automation (authorized by the owner, [ADR 0001](docs/adr/0001-git-flow-and-automated-shipping.md))
 
@@ -46,7 +47,7 @@ Git author and committer are always the noreply identity `Finland6738` / `200480
 
 ## Code rules (from M1 on)
 
-- `Domain/` is pure Lua: it never calls the game. Everything that touches the game goes through `Adapters/` and `Core/Compat.lua`.
+- `Domain/` is pure Lua: it never calls the game. Everything that touches the game goes through `Adapters/` and `Core/Compat.lua`; timers through `ns.Timers`, addon messages through `Net/Transport.lua`.
 - Never read or compare a secret value; sessions open after `ENCOUNTER_END`; addon messages wait out the chat lockdown.
 - Lua 5.1: no `goto`, no 64-bit integers. Use `C_Item.*`, not the removed globals.
 - Credits are never stored: they are computed from the ledger of events. The ledger stores codes and numbers, not sentences.

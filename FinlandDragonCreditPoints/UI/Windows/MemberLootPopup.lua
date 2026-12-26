@@ -593,7 +593,7 @@ end
 
 function Popup:Arm()
 	if self.ticker then return end
-	self.ticker = ns.Compat.NewTicker(Popup.TICK, function() Popup:RefreshTimer() end)
+	self.ticker = ns.Timers:Every(Popup.TICK, function() Popup:RefreshTimer() end)
 end
 
 function Popup:Disarm()

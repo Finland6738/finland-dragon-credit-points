@@ -16,24 +16,25 @@ describe("Bus", function()
 		local ran = false
 		FDCP.Bus:On("T", function() error("boom") end)
 		FDCP.Bus:On("T", function() ran = true end)
-		eq(FDCP.Bus:Emit("T"), 2)
+		eq(FDCP.Bus:Emit("T"), 1, "the one that raised is not counted")
 		truthy(ran)
+		eq(#Mock.errors, 0, "nothing goes to the game's error window")
 		contains(table.concat(FDCP.Log.Lines(), "\n"), "HANDLER_ERROR")
 	end)
 
-	it("Off removes by owner, for one event or all", function()
+	it("OffOwner removes by owner, for one event or all", function()
 		local owner = {}
 		FDCP.Bus:On("A", function() end, owner)
 		FDCP.Bus:On("B", function() end, owner)
-		eq(FDCP.Bus:Off("A", owner), 1)
-		eq(FDCP.Bus:Off(nil, owner), 1)
+		eq(FDCP.Bus:OffOwner(owner, "A"), 1)
+		eq(FDCP.Bus:OffOwner(owner), 1)
 		eq(FDCP.Bus:Count("B"), 0)
 	end)
 
 	it("a handler may remove itself while the event runs", function()
 		local n = 0
 		local owner = {}
-		FDCP.Bus:On("A", function() n = n + 1; FDCP.Bus:Off("A", owner) end, owner)
+		FDCP.Bus:On("A", function() n = n + 1; FDCP.Bus:OffOwner(owner, "A") end, owner)
 		FDCP.Bus:On("A", function() n = n + 10 end)
 		FDCP.Bus:Emit("A"); FDCP.Bus:Emit("A")
 		eq(n, 21)

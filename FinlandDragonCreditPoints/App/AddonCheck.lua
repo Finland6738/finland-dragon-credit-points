@@ -134,7 +134,7 @@ end
 local function armTimer(self, at)
 	if self.timerAt and self.timerAt >= at then return end
 	self.timerAt = at
-	ns.Compat.After(at - now() + 0.05, function()
+	ns.Timers:After(at - now() + 0.05, function()
 		if self.timerAt == at then self.timerAt = nil end
 		changed(self)
 	end)

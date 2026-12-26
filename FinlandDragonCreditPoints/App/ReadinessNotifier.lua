@@ -125,7 +125,7 @@ local function schedule(self, seconds)
 	local q = self.queue
 	if not q or q.timer then return end
 	q.timer = true
-	ns.Compat.After(seconds, function()
+	ns.Timers:After(seconds, function()
 		if self.queue == q then
 			q.timer = nil
 			self:Pump()

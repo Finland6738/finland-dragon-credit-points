@@ -173,7 +173,7 @@ function SC:Arm()
 	local s = self.session
 	local want = s ~= nil and s.state ~= "ENDED" and not self.readOnly
 	if want and not self.ticker then
-		self.ticker = C().NewTicker(SC.TICK, function() self:Tick() end)
+		self.ticker = ns.Timers:Every(SC.TICK, function() self:Tick() end)
 	elseif not want and self.ticker then
 		self.ticker:Cancel()
 		self.ticker = nil

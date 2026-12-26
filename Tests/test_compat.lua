@@ -733,16 +733,15 @@ describe("player, time and encoding", function()
 
 	it("wraps the timers", function()
 		local n = 0
-		truthy(compat().After(1, function() n = n + 1 end))
-		local ticker = compat().NewTicker(1, function() n = n + 10 end)
+		truthy(FDCP.Timers:After(1, function() n = n + 1 end))
+		local ticker = FDCP.Timers:Every(1, function() n = n + 10 end)
 		truthy(ticker)
 		Mock.Advance(2)
 		eq(n, 21)
 		ticker:Cancel()
 		C_Timer = nil
-		falsy(compat().After(1, function() end))
-		isNil(compat().NewTicker(1, function() end))
-		isNil(compat().NewTimer(1, function() end))
+		isNil(FDCP.Timers:After(1, function() end))
+		isNil(FDCP.Timers:Every(1, function() end))
 	end)
 
 	it("hands out a handle that stops a timer whose client handle is a userdata", function()
@@ -750,8 +749,8 @@ describe("player, time and encoding", function()
 		Mock.Advance(30)   -- the one-off timers of the login are over
 		local base = Mock.PendingTimers()
 		local n = 0
-		local ticker = compat().NewTicker(1, function() n = n + 1 end)
-		local timer = compat().NewTimer(1, function() n = n + 100 end)
+		local ticker = FDCP.Timers:Every(1, function() n = n + 1 end)
+		local timer = FDCP.Timers:After(1, function() n = n + 100 end)
 		truthy(ticker)
 		truthy(timer)
 		eq(Mock.PendingTimers(), base + 2)
@@ -760,7 +759,7 @@ describe("player, time and encoding", function()
 		eq(n, 2, "the ticker runs, the cancelled timer does not")
 		ticker:Cancel()
 		ticker:Cancel()
-		truthy(ticker:IsCancelled())
+		falsy(ticker:Waiting())
 		Mock.Advance(3)
 		eq(n, 2)
 		eq(Mock.PendingTimers(), base, "the client's timers are cancelled too")
@@ -768,9 +767,9 @@ describe("player, time and encoding", function()
 
 	it("keeps a cancelled timer silent when the client's handle cannot be cancelled", function()
 		local fire
-		C_Timer.NewTicker = function(_, fn) fire = fn; return newproxy() end
+		C_Timer.NewTimer = function(_, fn) fire = fn; return newproxy() end
 		local n = 0
-		local ticker = compat().NewTicker(1, function() n = n + 1 end)
+		local ticker = FDCP.Timers:Every(1, function() n = n + 1 end)
 		truthy(ticker)
 		fire()
 		ticker:Cancel()
@@ -937,8 +936,15 @@ describe("degradation sweep", function()
 			function() return C.Spec.Count(), C.Spec.Index(), C.Spec.Info(1), C.Spec.Active(), C.Spec.Role(1), C.Spec.Inspect("target") end,
 			function() return C.Calendar.Open(), C.Calendar.MonthInfo(0), C.Calendar.DayEvents(0, 20), C.Calendar.OpenEvent(0, 20, 1),
 				C.Calendar.NumInvites(), C.Calendar.Invite(1), C.Calendar.CloseEvent() end,
-			function() return C.ServerTime(), C.ServerDay(), C.Now(), C.After(1, function() end), C.NewTimer(1, function() end),
-				C.NewTicker(1, function() end) end,
+			function() return C.ServerTime(), C.ServerDay(), C.Now() end,
+			function()
+				-- the timers are AzerothLib's: they cope with a client without GetTime, not with one whose GetTime raises or
+				-- answers a secret (v0.1.0-beta.1; ChatThrottleLib does not either)
+				local ok, t = pcall(function() return GetTime() end)
+				if GetTime == nil or (ok and type(t) == "number") then
+					return FDCP.Timers:After(1, function() end), FDCP.Timers:Every(1, function() end)
+				end
+			end,
 			function() return C.CBOR.Encode({}), C.CBOR.Decode("x"), C.Base64.Encode("x"), C.Base64.Decode("x"), C.Compress.Deflate("x"),
 				C.Compress.Inflate("x") end,
 			function() return C.BuildInfo() end,

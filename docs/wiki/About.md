@@ -35,6 +35,6 @@ The addon is free. If it helps your guild and you would like to support it, a co
 
 ## Licence and third-party material
 
-The addon is under the **GNU General Public License v3.0**: you may use, study, change and share it under the same terms. It includes the fonts **Outfit**, **JetBrains Mono** and **Orbitron** (SIL Open Font License 1.1) and the libraries **Ace3**, **LibDataBroker-1.1** and **LibDBIcon-1.0**, each under its own free licence; the complete list is in the repository's `docs/third-party.md`. The guild's logo is used with the owner's permission, and so is the NEBULA community logo (shown on this page and on the Info page, dark or light to match the theme); neither is covered by the code's licence.
+The addon is under the **GNU General Public License v3.0**: you may use, study, change and share it under the same terms. It includes the fonts **Outfit**, **JetBrains Mono** and **Orbitron** (SIL Open Font License 1.1) and the libraries **Ace3**, **LibDataBroker-1.1**, **LibDBIcon-1.0** and **AzerothLib**, each under its own free licence; the complete list is in the repository's `docs/third-party.md`. The guild's logo is used with the owner's permission, and so is the NEBULA community logo (shown on this page and on the Info page, dark or light to match the theme); neither is covered by the code's licence.
 
 This is a fan-made addon, not affiliated with or endorsed by Blizzard Entertainment.

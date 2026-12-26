@@ -411,8 +411,8 @@ end
 
 function PublicAPI:Start()
 	if self.ticker then return true end
-	if not (ns.Compat and ns.Compat.NewTicker) then return false end
-	self.ticker = ns.Compat.NewTicker(self.TICK, function() PublicAPI:Tick() end)
+	if not ns.Timers then return false end
+	self.ticker = ns.Timers:Every(self.TICK, function() PublicAPI:Tick() end)
 	return self.ticker ~= nil
 end
 

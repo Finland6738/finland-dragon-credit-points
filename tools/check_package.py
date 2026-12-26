@@ -19,7 +19,7 @@ Two modes:
 Rules: the GPL-3.0 LICENSE ships; Tests/, docs/, tools/, .github,
 Markdown files and other development files do not; no packaged Lua file can run as a development build (the
 `--@debug@` block of Core/Config.lua is commented out by the packager, so Config.DEV is false in a release);
-every Lua file in the addon is loaded by the TOC.
+every Lua file in the addon is loaded by the TOC; the modules of AzerothLib ship with their licence and are loaded.
 
 Also called by tools/check_docs.py (with a self-test of the zip rules on small made-up zips).
 """
@@ -43,6 +43,12 @@ LICENSE_FIRST_LINE = "GNU GENERAL PUBLIC LICENSE"
 FORBIDDEN_DIRS = {"Tests", "docs", "tools", ".github", ".git", ".idea", ".vscode", ".claude", "__pycache__"}
 FORBIDDEN_FILES = {".pkgmeta", ".gitignore", ".gitattributes", ".luarc.json", "local.ini"}
 FORBIDDEN_SUFFIXES = (".md", ".pyc", ".ini")
+
+# The shared library (ADR 0012): an external of .pkgmeta at a tag. Its modules are loaded by embeds.xml, after what they
+# need, and its folder ships with its own licence (MIT).
+AZEROTHLIB = "Libs/AzerothLib"
+AZEROTHLIB_MODULES = ("AzerothLib-Bus-1.0", "AzerothLib-Comm-1.0", "AzerothLib-Timers-1.0")
+AZEROTHLIB_NEEDS = ("Libs/Ace3/LibStub/LibStub.lua", "Libs/Ace3/AceComm-3.0/ChatThrottleLib.lua")
 
 
 # --- .pkgmeta -----------------------------------------------------------------------------------------------------
@@ -129,6 +135,29 @@ def check_config_block(config_text, problems):
     m = re.search(re.escape(DEBUG_OPEN) + r"(.*?)" + re.escape(DEBUG_CLOSE), config_text, re.S)
     if not m or not DEV_TRUE.search(m.group(1)):
         problems.append(f"Core/Config.lua: 'Config.DEV = true' must sit between {DEBUG_OPEN} and {DEBUG_CLOSE}")
+
+
+def check_azerothlib(files, embeds, problems, zip_mode, externals=None):
+    """embeds: the text of embeds.xml. externals: {path in the package: (url, tag)}, in source mode only."""
+    loads = [inc.replace("\\", "/") for inc in
+             re.findall(r'<(?:Script|Include)\s+file="([^"]+)"', re.sub(r"<!--.*?-->", "", embeds, flags=re.S))]
+    for need in AZEROTHLIB_NEEDS:
+        if need not in loads:
+            problems.append(f"embeds.xml does not load {need}, which AzerothLib needs")
+    for module in AZEROTHLIB_MODULES:
+        xml = f"{AZEROTHLIB}/{module}/{module}.xml"
+        if xml not in loads:
+            problems.append(f"embeds.xml does not load {xml}")
+        elif any(need in loads and loads.index(need) > loads.index(xml) for need in AZEROTHLIB_NEEDS):
+            problems.append(f"embeds.xml loads {xml} before LibStub or ChatThrottleLib")
+        if zip_mode:
+            for path in (xml, xml[:-4] + ".lua"):
+                if path not in files:
+                    problems.append(f"{path} is not in the package")
+    if zip_mode and f"{AZEROTHLIB}/LICENSE" not in files:
+        problems.append(f"{AZEROTHLIB}/LICENSE (MIT) does not ship")
+    if not zip_mode and AZEROTHLIB not in (externals or {}):
+        problems.append(f".pkgmeta has no external for {AZEROTHLIB}")
 
 
 # --- the common rules ---------------------------------------------------------------------------------------------
@@ -263,6 +292,7 @@ def check_source():
             with open(os.path.join(ROOT, *path.split("/")), encoding="utf-8", newline="") as f:
                 texts[rel] = f.read()
     # Externals are fetched into Libs/ by the packager (fetch_libs puts them in the same place for development).
+    externals = {}
     for ext_path in meta["externals"]:
         dest = package + "/" + ext_path
         for src, d in meta["move-folders"].items():
@@ -270,8 +300,10 @@ def check_source():
                 dest = d + "/" + dest[len(src) + 1:]
         if dest.startswith(prefix):
             files.add(dest[len(prefix):] + "/")
+            externals[dest[len(prefix):]] = meta["externals"][ext_path]
     files_for_rules = {f for f in files if not f.endswith("/")}
     check_contents(files_for_rules, texts, problems, zip_mode=False)
+    check_azerothlib(files_for_rules, texts.get("embeds.xml", ""), problems, zip_mode=False, externals=externals)
     return problems, {"files": sorted(files), "externals": meta["externals"]}
 
 
@@ -302,6 +334,7 @@ def check_zip(path, tag=None):
         problems, files, texts = read_zip(zf)
         if files:
             check_contents(files, texts, problems, zip_mode=True, tag=tag)
+            check_azerothlib(files, texts.get("embeds.xml", ""), problems, zip_mode=True)
         total = sum(i.file_size for i in zf.infolist())
     return problems, {"files": sorted(files), "bytes": total}
 
@@ -319,8 +352,12 @@ def _zip(files):
 
 GOOD = {
     "FinlandDragonCreditPoints/FinlandDragonCreditPoints.toc": "## Version: v1.0.0\nembeds.xml\nCore\\Config.lua\n",
-    "FinlandDragonCreditPoints/embeds.xml": '<Ui><Script file="Libs\\Ace3\\x.lua"/></Ui>',
-    "FinlandDragonCreditPoints/Libs/Ace3/x.lua": "-- lib\n",
+    "FinlandDragonCreditPoints/embeds.xml": "<Ui>" + "".join(
+        '<Script file="%s"/>' % p.replace("/", "\\") for p in AZEROTHLIB_NEEDS) + "".join(
+        '<Include file="Libs\\AzerothLib\\%s\\%s.xml"/>' % (m, m) for m in AZEROTHLIB_MODULES) + "</Ui>",
+    **{"FinlandDragonCreditPoints/" + p: "-- lib\n" for p in AZEROTHLIB_NEEDS},
+    **{f"FinlandDragonCreditPoints/{AZEROTHLIB}/{m}/{m}.{ext}": "" for m in AZEROTHLIB_MODULES for ext in ("lua", "xml")},
+    f"FinlandDragonCreditPoints/{AZEROTHLIB}/LICENSE": "MIT License\n",
     "FinlandDragonCreditPoints/Core/Config.lua": "Config.DEV = false\n--[==[@debug@\nConfig.DEV = true\n--@end-debug@]==]\n",
     "FinlandDragonCreditPoints/LICENSE": "GNU GENERAL PUBLIC LICENSE\n",
 }
@@ -333,6 +370,7 @@ def self_test(problems):
             found, names, texts = read_zip(zf)
             if names:
                 check_contents(names, texts, found, zip_mode=True, tag=tag)
+                check_azerothlib(names, texts.get("embeds.xml", ""), found, zip_mode=True)
             return found
 
     if run(GOOD, "v1.0.0"):
@@ -346,6 +384,12 @@ def self_test(problems):
                                 "did not fill it in"),
         "development mode left on": ({**GOOD, "FinlandDragonCreditPoints/Core/Config.lua": "Config.DEV = true\n"}, "DEV = true"),
         "a Lua file nothing loads": ({**GOOD, "FinlandDragonCreditPoints/Extra.lua": ""}, "nothing loads it"),
+        "a missing module of AzerothLib": ({k: v for k, v in GOOD.items() if not k.endswith("AzerothLib-Comm-1.0.lua")},
+                                           "AzerothLib-Comm-1.0.lua is not in the package"),
+        "a missing licence of AzerothLib": ({k: v for k, v in GOOD.items() if not k.endswith("AzerothLib/LICENSE")}, "(MIT)"),
+        "a module loaded before ChatThrottleLib": ({**GOOD, "FinlandDragonCreditPoints/embeds.xml": GOOD[
+            "FinlandDragonCreditPoints/embeds.xml"].replace("<Ui>", '<Ui><Include file="Libs\\AzerothLib\\AzerothLib-Comm-1.0'
+                                                            '\\AzerothLib-Comm-1.0.xml"/>')}, "before LibStub"),
         "no Libs": ({k: v for k, v in GOOD.items() if "/Libs/" not in k}, "Libs"),
     }
     for label, (files, expect) in cases.items():

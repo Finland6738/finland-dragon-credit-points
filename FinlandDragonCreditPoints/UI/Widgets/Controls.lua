@@ -233,7 +233,7 @@ function Widgets.Snackbar(host)
 		Theme.Tint(self.dot, TONES[tone or "accent"] or "accent")
 		self:SetFrameLevel(host:GetFrameLevel() + 20)
 		Motion.FadeIn(self, Motion.BASE)
-		C_Timer.After(seconds or 4, function()
+		ns.Timers:After(seconds or 4, function()
 			if self.ticket == mine and self:IsShown() then Motion.FadeOut(self, Motion.BASE) end
 		end)
 	end

@@ -60,9 +60,8 @@ function IC:Pump()
 	if self.pending or #self.queue == 0 then return end
 	if t - self.lastAt < self.THROTTLE then
 		-- one wake-up for the rest of the throttle (no ticker: nothing runs while the queue is empty)
-		if not self.waking and C_Timer and C_Timer.After then
-			self.waking = true
-			C_Timer.After(self.THROTTLE - (t - self.lastAt), function() IC.waking = nil; IC:Pump() end)
+		if not self.waking then
+			self.waking = ns.Timers:After(self.THROTTLE - (t - self.lastAt), function() IC.waking = nil; IC:Pump() end)
 		end
 		return
 	end

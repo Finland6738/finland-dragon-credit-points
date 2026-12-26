@@ -19,3 +19,4 @@ They record *why* the project is built a certain way. A decision that changes is
 | [0009](0009-public-read-only-api.md) | A public read-only API for other addons | accepted |
 | [0010](0010-self-reported-transient-readiness.md) | Raid readiness is self-reported and transient | accepted |
 | [0011](0011-roster-requests-and-direct-additions.md) | Roster requests over GUILD, direct additions, the raid group without a declaration | accepted |
+| [0012](0012-network-base-from-a-shared-library.md) | The bus, the timers and the base of the network code come from a shared library | accepted |

@@ -764,8 +764,8 @@ function MLSession:RefreshTimer()
 end
 
 function MLSession:Arm()
-	if self.ticker or not ns.Compat then return end
-	self.ticker = ns.Compat.NewTicker(self.TICK, function() MLSession:RefreshTimer() end)
+	if self.ticker or not ns.Timers then return end
+	self.ticker = ns.Timers:Every(self.TICK, function() MLSession:RefreshTimer() end)
 end
 
 function MLSession:Disarm()

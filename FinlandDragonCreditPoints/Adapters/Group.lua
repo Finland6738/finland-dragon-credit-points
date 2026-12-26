@@ -62,7 +62,7 @@ end
 function Group.Schedule()
 	if Group.scheduled then return end
 	Group.scheduled = true
-	if not C().After(Group.DEBOUNCE, Group.ScanNow) then Group.ScanNow() end
+	if not ns.Timers:After(Group.DEBOUNCE, Group.ScanNow) then Group.ScanNow() end
 end
 
 -- ENCOUNTER_END(encounterID, encounterName, difficultyID, groupSize, success): a hidden number drops the event.

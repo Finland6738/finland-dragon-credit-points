@@ -2,7 +2,7 @@
 
 > Adapted from Azeroth Accord (`docs/RELEASING.md`), same owner, GPL-3.0.
 
-**No tag exists yet, and none is created by the development sessions.** The owner decides the real `v1.0.0` in [M7-8](roadmap/M7-release.md) after the in-game checks. The workflow below has never run: its first run is the dry run in *Try it without publishing anything*.
+**The tags `v1.0.1` to `v1.0.5` exist**, each with its GitHub Release, built and published by the workflow below. A development session creates a tag only when the owner asks for that release. The in-game checks of [M7-8](roadmap/M7-release.md) are still open. No workflow runs the tests: they run on the computer, through `tools/ship_step.py`.
 
 How a version of Finland Dragon Credit Points is built and published. The workflow is [release.yml](../.github/workflows/release.yml); what the package contains is set by [.pkgmeta](../.pkgmeta). Only the repository owner tags and adds secrets.
 

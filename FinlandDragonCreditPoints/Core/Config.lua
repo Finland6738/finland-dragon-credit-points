@@ -322,7 +322,7 @@ end
 local FDCP = ns.addon
 if FDCP then
 	FDCP.Config = Config
-	FDCP.Log, FDCP.Bus = ns.Log, ns.Bus
+	FDCP.Log, FDCP.Bus, FDCP.Timers = ns.Log, ns.Bus, ns.Timers
 	local frame = CreateFrame("Frame")
 	frame:RegisterEvent("PLAYER_GUILD_UPDATE")
 	frame:RegisterEvent("PLAYER_ENTERING_WORLD")

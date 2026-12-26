@@ -92,7 +92,7 @@ end
 local function arm(self)
 	if self.timer then return end
 	self.timer = true
-	ns.Compat.After(self.RETRY, function()
+	ns.Timers:After(self.RETRY, function()
 		self.timer = false
 		self:Try()
 	end)

@@ -1,17 +1,21 @@
 -- Transport: the queue between the codec and the wire (docs/ANALISI.md §8.4, §11 risk 3). Lua 5.1.
--- Adapted from Azeroth Accord (Net/Transport.lua), same owner, GPL-3.0: the queue, priorities, keys, lockdown hold,
--- throttle retries and the ChatThrottleLib wire come from there. New here: the RAID distribution (the session
--- protocol), the hold during a boss encounter, a RAID message waiting while the character is not in a raid, a default
--- lifetime for RAID messages, and the guild key from Core/Config.lua.
+-- Adapted from Azeroth Accord (Net/Transport.lua), same owner, GPL-3.0: the queue, priorities, keys, lockdown hold and
+-- throttle retries come from there. New here: the RAID distribution (the session protocol), the hold during a boss
+-- encounter, a RAID message waiting while the character is not in a raid, a default lifetime for RAID messages, and the
+-- guild key from Core/Config.lua.
+--
+-- The wire below this queue is AzerothLib-Comm-1.0 (Libs/AzerothLib, ADR 0012): it cuts a text into pieces, hands them to
+-- ChatThrottleLib, says how it ended, and puts together what arrives. Whatever waits, waits here: a message is given to
+-- Comm only when it may leave now, so nothing ever waits in Comm, where the rules below could not reach it.
 --
 --   Transport:Send(dist, msg, opts)   dist = RAID | GUILD | OFFICER | WHISPER, msg = { t = "HELLO", ... fields ... },
 --                                     opts = { target, prio = ALERT|NORMAL|BULK, key, ttl, rateGroup, onSent, onFail }
---   Receive: AceComm (prefix FDCP1) -> Transport:OnReceive -> Codec:Decode -> Bus NET_MESSAGE(msg, sender, dist).
+--   Receive: Comm (prefix FDCP1) -> Transport:OnReceive -> Codec:Decode -> Bus NET_MESSAGE(msg, sender, dist).
 --
 -- Rules (all numbers are fields of Transport and are read on every use):
 --   * one message per GAP[dist] seconds on each distribution; ChatThrottleLib paces the bytes below that;
---   * one message of several pieces at a time to each destination (distribution, and the target of a whisper), until
---     every piece of it has been answered, or none has been for STALL seconds (see "Destinations" below);
+--   * one message of several pieces at a time to each destination (distribution, and the target of a whisper), until Comm
+--     says how it ended (see "Destinations" below);
 --   * RATE[type] = { count, seconds }: at most that many messages of the type (HELLO: one per five minutes);
 --     messages sent with the same opts.rateGroup count once;
 --   * nothing is handed to the client during a chat lockdown, an addon restriction or a boss encounter: the messages
@@ -33,8 +37,10 @@ ns.modules = ns.modules or {}
 local Transport = {}
 ns.Transport, ns.modules.Transport = Transport, Transport
 
+local Comm = LibStub("AzerothLib-Comm-1.0")
+
 local type, pairs, ipairs, pcall, tostring, tonumber = type, pairs, ipairs, pcall, tostring, tonumber
-local sub, match, lower = string.sub, string.match, string.lower
+local lower = string.lower
 local tinsert, tremove, sort = table.insert, table.remove, table.sort
 
 local function log(level, code, ...) if ns.Log then ns.Log[level]("Transport", code, ...) end end
@@ -52,7 +58,7 @@ Transport.TICK = 0.2              -- pass interval of the queue while it holds m
 Transport.QUEUE_MAX = 200         -- pending messages (all distributions together)
 Transport.LOCKDOWN_RECHECK = 1    -- seconds to wait after the client refused a message with "lockdown"
 Transport.SAVED_MAX_AGE = 86400   -- a saved message older than this (server time) is not sent again
-Transport.STALL = 120             -- seconds without an answered piece before a busy destination is given free
+Transport.MAX_STREAMS = 128       -- long messages arriving at the same time (a raid of 40 on three distributions)
 Transport.RATE = { HELLO = { 1, 300 } }   -- type -> { count, seconds }
 
 Transport.DISTS = { RAID = true, GUILD = true, OFFICER = true, WHISPER = true }
@@ -84,12 +90,10 @@ local function codeName(code)
 	return tostring(code)
 end
 
--- AceComm-3.0 multipart markers.
-local MSG_MULTI_FIRST, MSG_MULTI_NEXT, MSG_MULTI_LAST, MSG_ESCAPE = "\001", "\002", "\003", "\004"
--- The client limit is 255 bytes of text; until the spike measures whether the prefix counts, the chunks stay below 255
--- minus the prefix: a few bytes lost per chunk, no risk of InvalidMessage.
-Transport.WIRE_LIMIT = 255
-local function maxWire() return Transport.WIRE_LIMIT - #(Transport.PREFIX or "") end
+Transport.PREFIX = ns.Codec and ns.Codec.PREFIX or "FDCP1"
+-- The client limit is 255 bytes of text; until the spike measures whether the prefix counts, the pieces stay below 255
+-- minus the prefix: a few bytes lost per piece, no risk of InvalidMessage. Every version since 1.0.0 cuts here.
+Transport.WIRE_LIMIT = 255 - #Transport.PREFIX
 
 ---------------------------------------------------------------------------------------------------------------------
 -- State
@@ -115,7 +119,7 @@ local function resetState()
 	state = {
 		queue = {}, seq = 0, keys = {},            -- pending items sorted by (rank, seq); key -> item
 		inflight = 0, ticker = nil,
-		busy = {},                                 -- destination -> the long message leaving to it (see "Destinations")
+		busy = {},                                 -- destination -> the long item leaving to it (see "Destinations")
 		lastAt = {}, typeLog = {}, holdUntil = {},
 		held = nil, readOnly = false,                -- why nothing is handed to the client right now
 		newerNotified = false,
@@ -145,94 +149,35 @@ local function emit(event, ...)
 end
 
 ---------------------------------------------------------------------------------------------------------------------
--- The wire: ChatThrottleLib with the AceComm framing
+-- The wire
 ---------------------------------------------------------------------------------------------------------------------
 
--- The chunks of `text` in the AceComm-3.0 wire format (chunk size: see maxWire).
-function Transport.Frame(text)
-	local MAX_WIRE = maxWire()
-	local len = #text
-	local forceMultipart = false
-	if match(text, "^[\001-\009]") then
-		if len + 1 > MAX_WIRE then forceMultipart = true else text, len = MSG_ESCAPE .. text, len + 1 end
-	end
-	if not forceMultipart and len <= MAX_WIRE then return { text } end
-	local size = MAX_WIRE - 1
-	local chunks = { MSG_MULTI_FIRST .. sub(text, 1, size) }
-	local pos = 1 + size
-	while pos + size <= len do
-		chunks[#chunks + 1] = MSG_MULTI_NEXT .. sub(text, pos, pos + size - 1)
-		pos = pos + size
-	end
-	chunks[#chunks + 1] = MSG_MULTI_LAST .. sub(text, pos)
-	return chunks
-end
-
--- Default wire: wire(prio, text, dist, target, done, progress). `done(result)` is called once, when every piece given to
--- ChatThrottleLib has been answered (the others of a refused message still leave): the result code of the client
--- (0 = accepted), the first refusal, or a string when the message did not reach the client. `progress(refused)`, when
--- given, is called for each answered piece. Messages are handed to ChatThrottleLib directly (not through AceComm's send)
--- because AceComm's callback loses the result code. The test suite replaces this function.
-function Transport.wire(prio, text, dist, target, done, progress)
-	local CTL = compat().Resolve("ChatThrottleLib")
-	if type(CTL) ~= "table" or type(CTL.SendAddonMessage) ~= "function" then return done("nolib") end
-	local chunks = Transport.Frame(text)
-	local reported, handed, answered, refusal = false, nil, 0, nil
-	local function settle()   -- `handed` is nil while pieces are still being given: the library may answer at once
-		if reported or not handed or answered < handed then return end
-		reported = true
-		done(refusal or CODES.Success)
-	end
-	local function onChunk(_, didSend, sendResult)
-		answered = answered + 1
-		local result = sendResult
-		if type(result) ~= "number" then
-			-- an old ChatThrottleLib reports nothing (taken as sent), a newer one a boolean or the code
-			if didSend == false then result = CODES.GeneralError else result = CODES.Success end
-		end
-		if result ~= CODES.Success then refusal = refusal or result end
-		if progress then progress(refusal ~= nil) end
-		settle()
-	end
-	local queueName = Transport.PREFIX .. "\t" .. dist
-	local count = 0
-	for _, chunk in ipairs(chunks) do
-		local ok, err = pcall(CTL.SendAddonMessage, CTL, prio, Transport.PREFIX, chunk, dist, target, queueName, onChunk, #chunk)
-		if not ok then
-			refusal = refusal or ("error: " .. tostring(err):sub(1, 80))
-			break
-		end
-		count = count + 1
-	end
-	handed = count
-	settle()
+-- wire(prio, text, dist, target, done): `done(result)` is called once, when every piece has been answered (the others of a
+-- refused message still leave): the result code of the client (0 = accepted), the first refusal, or a string when the
+-- message did not reach the client ("nolib", "error: ...") or was never answered ("stalled"). Comm gets no key: the keys of
+-- this queue are one set for every destination, those of Comm are one set for each. Tests of the queue's timing replace
+-- this function.
+function Transport.wire(prio, text, dist, target, done)
+	if not Transport.registered then return done("noprefix") end   -- Comm raises for a prefix it does not have
+	Comm:Send(Transport.PREFIX, text, dist, target, prio, done)
 end
 
 ---------------------------------------------------------------------------------------------------------------------
 -- Destinations
 --
--- AceComm puts the pieces of a long message together by prefix, distribution and sender, with no message number, and
+-- The pieces of a long message are put together by prefix, distribution and sender, with no message number, and
 -- ChatThrottleLib sends the pieces of different priorities in turns: two long messages to one destination would cross and
 -- both be lost (issue 145). So a destination takes one long message at a time, whatever its priority; the others wait in
--- the queue, and the other destinations go on.
+-- the queue, and the other destinations go on. Comm keeps the same rule for its own callers; here it has nothing to do,
+-- because a message that waited there would escape the lockdown, its lifetime, the guild check and the saved queue.
 --
--- A message of one piece does not wait for it: AceComm delivers it at once and leaves the pieces it is gathering alone.
--- But it never passes a waiting message of its own priority to the same destination: ChatThrottleLib keeps that order,
--- and the session protocol numbers its messages. For the same reason, once a piece is refused its priority waits until
--- the whole message is answered and queued again.
+-- A message of one piece of another priority does not wait: it is delivered at once and leaves the pieces being gathered
+-- alone. One of the same priority waits for the end: a piece of the long message may be refused, and then the whole of it
+-- is queued again and must still come first, because the session protocol numbers its messages. For the same reason
+-- nothing passes a waiting message of its own priority to the same destination.
 ---------------------------------------------------------------------------------------------------------------------
 local function destination(item)
 	return item.target and (item.dist .. "\t" .. lower(item.target)) or item.dist
-end
-
--- The long message leaving to `dest`, or nil: nothing, or nothing answered for STALL seconds.
-local function leaving(dest, t)
-	local hold = state.busy[dest]
-	if hold and t - hold.at >= Transport.STALL then
-		state.busy[dest], hold = nil, nil
-		log("info", "STALLED", plain(dest:match("^%a+")))
-	end
-	return hold
 end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -273,7 +218,7 @@ local pass   -- forward
 
 local function ensureTicker()
 	if state.ticker or #state.queue == 0 then return end
-	state.ticker = compat().NewTicker(Transport.TICK, function() pass() end)
+	state.ticker = ns.Timers:Every(Transport.TICK, function() pass() end)
 end
 
 -- A message that leaves the transport without having been sent (or after a final refusal).
@@ -341,7 +286,7 @@ function Transport:Held() return state.held end
 
 -- Adds a ready item (from Send or from the saved outbox) to the queue, applying the key and the size bound.
 local function enqueue(item)
-	item.long = #Transport.Frame(item.payload) > 1
+	item.long = #Comm.Frame(item.payload, Transport.WIRE_LIMIT) > 1
 	local old = item.key and state.keys[item.key]
 	if old then drop(old, "replaced") end   -- only the latest message per key is kept
 	local queue = state.queue
@@ -448,10 +393,10 @@ local function pick(t, current, inRaid)
 		if ok and not rateFits(item, t) then ok = false end
 		if ok then
 			local dest = destination(item)
-			local order, hold = dest .. "\t" .. item.prio, leaving(dest, t)
+			local order, hold = dest .. "\t" .. item.prio, state.busy[dest]
 			if waiting and waiting[order] then
 				ok = false
-			elseif hold and (item.long or (hold.refused and hold.prio == item.prio)) then
+			elseif hold and (item.long or hold.prio == item.prio) then
 				ok, waiting = false, waiting or {}
 				waiting[order] = true
 			end
@@ -513,20 +458,12 @@ local function dispatch(item, t)
 		end
 	end
 	state.inflight = state.inflight + 1
-	local answered = false
-	local dest, hold, progress = destination(item), nil, nil
-	if item.long then
-		hold = { prio = item.prio, at = t }
-		state.busy[dest] = hold
-		progress = function(refused) hold.at, hold.refused = now(), refused end
-	end
+	local dest = destination(item)
+	if item.long then state.busy[dest] = item end
 	Transport.wire(item.prio, item.payload, item.dist, item.target, function(result)
-		if answered then return end
-		answered = true
-		-- only its own hold: after a stall or a reset the destination may be another message's
-		if hold and state.busy[dest] == hold then state.busy[dest] = nil end
+		if state.busy[dest] == item then state.busy[dest] = nil end   -- only its own: a reset may have given it to another
 		onResult(item, result)
-	end, progress)
+	end)
 end
 
 -- Why the client may not take a message now: "lockdown", the name of an active addon restriction, "encounter" while a
@@ -651,7 +588,7 @@ local function noteDelivery(dist, own)
 	end
 end
 
--- Called by AceComm with a whole (reassembled) text. Returns true when a message went to the Bus.
+-- Called by Comm with a whole (reassembled) text. Returns true when a message went to the Bus.
 function Transport:OnReceive(text, dist, sender)
 	local s = state.stats
 	s.received = s.received + 1
@@ -689,16 +626,15 @@ function Transport:OnReceive(text, dist, sender)
 	return true
 end
 
--- Registers the prefix and the AceComm callback (once). Returns false when AceComm is not there.
+-- Registers the prefix with Comm (once). Returns false when that is not possible: no prefix, no sending. A longer text than
+-- maxBytes would be refused by the codec anyway.
 function Transport:Register()
 	if Transport.registered then return true end
-	local AceComm = LibStub and LibStub("AceComm-3.0", true)
-	if not AceComm then return false end
-	AceComm.RegisterComm(Transport, Transport.PREFIX, function(_, text, dist, sender)
-		Transport:OnReceive(text, dist, sender)
-	end)
-	Transport.registered = true
-	return true
+	local ok, why = Comm:Register(Transport.PREFIX, function(text, dist, sender) Transport:OnReceive(text, dist, sender) end,
+		{ wireLimit = Transport.WIRE_LIMIT, maxBytes = ns.Codec and ns.Codec.MAX_TEXT, maxStreams = Transport.MAX_STREAMS })
+	if not ok then log("warn", "NOT_REGISTERED", plain(why)) end
+	Transport.registered = ok
+	return ok
 end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -751,7 +687,6 @@ function Transport:DebugLines()
 	}
 end
 
-Transport.PREFIX = ns.Codec and ns.Codec.PREFIX or "FDCP1"
 Transport:Register()
 
 local FDCP = ns.addon

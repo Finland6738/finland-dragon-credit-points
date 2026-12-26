@@ -1218,7 +1218,7 @@ function Calendar.Invite(i)
 end
 
 ---------------------------------------------------------------------------------------------------------------------
--- Time, timers and encoding
+-- Time and encoding (the timers: Core/Timers.lua)
 ---------------------------------------------------------------------------------------------------------------------
 function Compat.ServerTime()
 	local v = first("GetServerTime")
@@ -1247,40 +1247,6 @@ end
 Compat.Sound = {}
 function Compat.Sound.Play(soundKit)
 	return Compat.Call("PlaySound", soundKit) == AVAILABLE
-end
-
--- C_Timer wrappers. After(seconds, fn) -> true when scheduled. NewTimer / NewTicker -> a handle with :Cancel(), or nil
--- when timers are not available (the caller must cope: no timer, no sending).
-function Compat.After(seconds, fn)
-	local state = Compat.Call("C_Timer.After", seconds, fn)
-	return state == AVAILABLE
-end
-
--- A timer or ticker of the client behind a handle of the addon's own. The client's handle is a userdata on WoW
--- Forever, not a Lua table, so it is never inspected: Cancel marks this table, the callback then does nothing, and the
--- client's Cancel is called too when it works.
-local function clientTimer(path, seconds, fn)
-	if type(fn) ~= "function" then return nil end
-	local handle = { cancelled = false }
-	local state, native = Compat.Call(path, seconds, function(...)
-		if not handle.cancelled then return fn(...) end
-	end)
-	if state ~= AVAILABLE then return nil end
-	function handle:Cancel()
-		if self.cancelled then return end
-		self.cancelled = true
-		pcall(function() native:Cancel() end)
-	end
-	function handle:IsCancelled() return self.cancelled end
-	return handle
-end
-
-function Compat.NewTimer(seconds, fn)
-	return clientTimer("C_Timer.NewTimer", seconds, fn)
-end
-
-function Compat.NewTicker(seconds, fn)
-	return clientTimer("C_Timer.NewTicker", seconds, fn)
 end
 
 local function enum(name, key)
@@ -1405,7 +1371,7 @@ local CAPS = {
 	{ "chat.RegisterAddonMessagePrefix", "chat", "C_ChatInfo.RegisterAddonMessagePrefix" },
 	{ "time.GetServerTime", "time", "GetServerTime", call = true },
 	{ "time.GetTime", "time", "GetTime", call = true },
-	{ "time.NewTicker", "time", "C_Timer.NewTicker" },
+	{ "time.NewTimer", "time", "C_Timer.NewTimer" },
 	{ "time.After", "time", "C_Timer.After" },
 	{ "secret.issecretvalue", "secret", "issecretvalue" },
 	{ "secret.canaccessvalue", "secret", "canaccessvalue" },

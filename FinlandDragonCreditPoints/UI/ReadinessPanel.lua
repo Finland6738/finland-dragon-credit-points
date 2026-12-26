@@ -210,7 +210,7 @@ end
 function ReadinessPanel:Tick()
 	if self.ticking or not self.root or not self.root:IsShown() then return end
 	self.ticking = true
-	ns.Compat.After(1, function()
+	ns.Timers:After(1, function()
 		self.ticking = false
 		if self.root and self.root:IsShown() then self:Refresh() end
 	end)

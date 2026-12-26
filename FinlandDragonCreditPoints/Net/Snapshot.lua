@@ -332,8 +332,8 @@ end
 
 function Snapshot:Start()
 	if self.ticker then return true end
-	if not (ns.addon and ns.Compat and ns.Compat.NewTicker) then return false end
-	self.ticker = ns.Compat.NewTicker(self.TICK, function() Snapshot:Tick() end)
+	if not (ns.addon and ns.Timers) then return false end
+	self.ticker = ns.Timers:Every(self.TICK, function() Snapshot:Tick() end)
 	return self.ticker ~= nil
 end
 

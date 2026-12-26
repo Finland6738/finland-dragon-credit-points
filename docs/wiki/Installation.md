@@ -30,6 +30,6 @@ Every raider will need the addon to roll: a raider without it cannot take part i
 
 ## Libraries and licences
 
-The addon embeds Ace3, LibDataBroker-1.1 and LibDBIcon-1.0 (the version of each is pinned in `.pkgmeta`). Each library keeps its own licence file inside `FinlandDragonCreditPoints/Libs/`. The addon itself is GPL-3.0.
+The addon embeds Ace3, LibDataBroker-1.1, LibDBIcon-1.0 and AzerothLib (the version of each is pinned in `.pkgmeta`). Each library keeps its own licence file inside `FinlandDragonCreditPoints/Libs/`. The addon itself is GPL-3.0.
 
 Back to [[Home|Home]].

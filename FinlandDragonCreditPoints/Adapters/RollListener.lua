@@ -261,7 +261,7 @@ end
 -- The one-second recheck runs while hidden messages or rolls waiting for their intent are held.
 function RollListener:EnsureTicker()
 	if self.ticker or (#self.buffer == 0 and #self.waiting == 0) then return end
-	self.ticker = C().NewTicker(self.RECHECK, function()
+	self.ticker = ns.Timers:Every(self.RECHECK, function()
 		self:Flush()
 		self:Expire()
 	end)

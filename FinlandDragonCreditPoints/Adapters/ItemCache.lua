@@ -77,7 +77,7 @@ function Cache.Get(item, cb)
 	wait = { callbacks = { cb }, token = nextToken }
 	Cache.pending[id] = wait
 	local token = nextToken
-	C().After(Cache.TIMEOUT, function()
+	ns.Timers:After(Cache.TIMEOUT, function()
 		local w = Cache.pending[id]
 		if w and w.token == token then finish(id, nil, "TIMEOUT") end
 	end)

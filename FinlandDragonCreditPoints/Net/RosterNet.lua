@@ -265,7 +265,7 @@ if ns.Bus then
 	ns.Bus:On("GUILD_RANKS_READY", function()
 		if RosterNet.resent then return end
 		RosterNet.resent = true
-		ns.Compat.After(RosterNet.RESEND_DELAY, function() RosterNet:Resend() end)
+		ns.Timers:After(RosterNet.RESEND_DELAY, function() RosterNet:Resend() end)
 	end, RosterNet)
 	ns.Bus:On("GUILD_KEY_CHANGED", function() RosterNet:Reset() end, RosterNet)
 end

@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- The internal events, the timers and the lower part of the sending code now come from a shared library, [AzerothLib](https://github.com/Finland6738/azeroth-lib) `v0.1.0-beta.1` (same owner, MIT), instead of copies kept here ([ADR 0012](docs/adr/0012-network-base-from-a-shared-library.md)). It is embedded like the other libraries, with its licence; AceComm-3.0 is no longer loaded. **Settings › Info** and the wiki name it among the libraries. Saved data does not change. Not seen in the game: nothing of the library has run in the real client yet.
+  - The messages on the wire are the same, byte for byte: 1.0.5 and this version understand each other in both directions, with short and long messages, on `RAID`, `GUILD`, `OFFICER` and `WHISPER` (checked offline with the real sending code of 1.0.5). Not seen in the game.
+  - A message of one piece waits for a long one of its own priority to the same destination, not only after a refused piece. It would have left after it anyway; meanwhile it can still be replaced by a newer one, expire, or be saved at logout. Not seen in the game.
+  - A long message that gets no answer for 120 seconds now fails with the reason `stalled`, instead of staying unanswered for ever. Not seen in the game.
+  - While a long message arrives, one that never ends is forgotten after 120 seconds, and one longer than the addon can read is dropped at once. Not seen in the game.
+
 ## [1.0.5] - 2026-12-26
 
 ### Fixed

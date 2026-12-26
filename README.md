@@ -45,7 +45,7 @@
 - Checks: `python -I -X utf8 tools/check_docs.py`.
 - The in-game checklist of each milestone is in [docs/checklists/](docs/checklists/): [M1](docs/checklists/M1.md), [M3](docs/checklists/M3.md), [M4](docs/checklists/M4.md), [M5](docs/checklists/M5.md), [M6](docs/checklists/M6.md) and [M8](docs/checklists/M8.md), and the owner's path to v1.0.0 in [docs/checklists/release.md](docs/checklists/release.md) (each one with the open items of every step of its milestone; M4's is a whole boss, plan A and plan B).
 - The user manual lives in [docs/wiki/](docs/wiki/Home.md) in English and Italian and is published to the GitHub wiki automatically ([ADR 0002](docs/adr/0002-github-wiki-generated-from-docs-wiki.md)).
-- Foundations are copied and adapted from the sister project Azeroth Accord (same owner, GPL-3.0); the two addons stay independent in game, and Accord reads FDCP only through its public read-only API ([ADR 0009](docs/adr/0009-public-read-only-api.md)).
+- The event bus, the timers and the base of the network code come from [AzerothLib](https://github.com/Finland6738/azeroth-lib) (same owner, MIT, [ADR 0012](docs/adr/0012-network-base-from-a-shared-library.md)); the other foundations are copied and adapted from the sister project Azeroth Accord (same owner, GPL-3.0). The two addons stay independent in game, and Accord reads FDCP only through its public read-only API ([ADR 0009](docs/adr/0009-public-read-only-api.md)).
 
 ## Adding a language
 

@@ -35,6 +35,6 @@ L'addon è gratuito. Se aiuta la tua gilda e ti va di sostenerlo, un caffè su K
 
 ## Licenza e materiale di terzi
 
-L'addon è sotto la **GNU General Public License v3.0**: puoi usarlo, studiarlo, modificarlo e condividerlo alle stesse condizioni. Include i font **Outfit**, **JetBrains Mono** e **Orbitron** (SIL Open Font License 1.1) e le librerie **Ace3**, **LibDataBroker-1.1** e **LibDBIcon-1.0**, ciascuna con la propria licenza libera; l'elenco completo è in `docs/third-party.md` del repository. Il logo della gilda è usato con il permesso del proprietario, e così il logo della community NEBULA (qui e nella pagina Info, scuro o chiaro secondo il tema); nessuno dei due è coperto dalla licenza del codice.
+L'addon è sotto la **GNU General Public License v3.0**: puoi usarlo, studiarlo, modificarlo e condividerlo alle stesse condizioni. Include i font **Outfit**, **JetBrains Mono** e **Orbitron** (SIL Open Font License 1.1) e le librerie **Ace3**, **LibDataBroker-1.1**, **LibDBIcon-1.0** e **AzerothLib**, ciascuna con la propria licenza libera; l'elenco completo è in `docs/third-party.md` del repository. Il logo della gilda è usato con il permesso del proprietario, e così il logo della community NEBULA (qui e nella pagina Info, scuro o chiaro secondo il tema); nessuno dei due è coperto dalla licenza del codice.
 
 Addon creato da fan, non affiliato né approvato da Blizzard Entertainment.
