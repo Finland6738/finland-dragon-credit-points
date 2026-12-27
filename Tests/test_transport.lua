@@ -976,7 +976,8 @@ describe("long messages to one destination (F0.3)", function()
 		types()
 		local out = {}
 		ChatThrottleLib.SendAddonMessage = function(_, _, _, text, _, _, _, callback, arg)
-			if text:byte(1) == 1 then out[#out + 1] = {} end
+			local first = text:byte(1)
+			if first == 1 or first > 3 then out[#out + 1] = {} end   -- the first piece, or the only one
 			local message = out[#out]
 			message[#message + 1] = function() callback(arg, true, R.Success) end
 		end
@@ -1004,6 +1005,23 @@ describe("long messages to one destination (F0.3)", function()
 		Mock.Advance(1)
 		eq(#out, 3)
 		eq(Tr():Stats().sent, 1); eq(Tr():Stats().failed, 1); eq(Tr():Stats().inflight, 1)
+	end)
+
+	it("a message of one piece that is never answered fails as stalled, once, and is not sent again", function()
+		guilded()
+		local out, why, sent = silent(), {}, 0
+		Tr():Send("GUILD", rec(1), { onFail = function(r) why[#why + 1] = r end, onSent = function() sent = sent + 1 end })
+		Mock.Advance(STALL - 2)
+		eq(#out, 1); eq(#why, 0); eq(Tr():Stats().inflight, 1)
+		Mock.Advance(4 + SWEEP)
+		eq(#why, 1); eq(why[1], "stalled")
+		local s = Tr():Stats()
+		eq(s.failed, 1); eq(s.inflight, 0); eq(s.retried, 0); eq(s.droppedBy.stalled, 1)
+		-- it may still leave later: that answer changes nothing
+		out[1][1]()
+		Mock.Advance(10)
+		eq(#out, 1, "not sent again"); eq(#why, 1); eq(sent, 0)
+		eq(Tr():Stats().sent, 0); eq(Tr():Stats().inflight, 0)
 	end)
 
 	it("every answered piece restarts the stall time", function()

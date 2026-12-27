@@ -937,14 +937,8 @@ describe("degradation sweep", function()
 			function() return C.Calendar.Open(), C.Calendar.MonthInfo(0), C.Calendar.DayEvents(0, 20), C.Calendar.OpenEvent(0, 20, 1),
 				C.Calendar.NumInvites(), C.Calendar.Invite(1), C.Calendar.CloseEvent() end,
 			function() return C.ServerTime(), C.ServerDay(), C.Now() end,
-			function()
-				-- the timers are AzerothLib's: they cope with a client without GetTime, not with one whose GetTime raises or
-				-- answers a secret (v0.1.0-beta.1; ChatThrottleLib does not either)
-				local ok, t = pcall(function() return GetTime() end)
-				if GetTime == nil or (ok and type(t) == "number") then
-					return FDCP.Timers:After(1, function() end), FDCP.Timers:Every(1, function() end)
-				end
-			end,
+			-- the timers are AzerothLib's (v0.1.0): without a clock, or with one that raises or answers a secret, they still start
+			function() return FDCP.Timers:After(1, function() end), FDCP.Timers:Every(1, function() end) end,
 			function() return C.CBOR.Encode({}), C.CBOR.Decode("x"), C.Base64.Encode("x"), C.Base64.Decode("x"), C.Compress.Deflate("x"),
 				C.Compress.Inflate("x") end,
 			function() return C.BuildInfo() end,

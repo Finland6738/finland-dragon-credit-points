@@ -13,7 +13,7 @@ The wire format may not change: players update on different days, and a raid mix
 
 ## Decision
 
-- **Embedded from a tag.** `.pkgmeta` names the repository at `v0.1.0-beta.1` as `Libs/AzerothLib`; `embeds.xml`, which both TOC files load, loads the three modules after LibStub and ChatThrottleLib. The folder ships with its own licence. A newer tag is a normal pull request that changes `.pkgmeta`. The modules are never copied or changed here.
+- **Embedded from a tag.** `.pkgmeta` names the repository at `v0.1.0` as `Libs/AzerothLib`; `embeds.xml`, which both TOC files load, loads the three modules after LibStub and ChatThrottleLib. The folder ships with its own licence. A newer tag is a normal pull request that changes `.pkgmeta`. The modules are never copied or changed here.
 - **Bus: the library's own functions, no wrapper.** `ns.Bus` is a bus of the library with `passEvent` (handlers still get the event's name first) and `quietErrors` (a failing handler goes to the addon's log, as before). No code of the addon removed a listener or used the result of `On` and `Emit`, so no caller changed.
 - **Timers: the library's own functions, no wrapper.** `ns.Timers:After` and `ns.Timers:Every` replace `Compat.After`, `Compat.NewTimer` and `Compat.NewTicker`, which are removed. About twenty lines changed; a wrapper would have been as long and would have hidden the handle's own functions.
 - **Comm: the part below the send queue.** Pieces, the hand-over to ChatThrottleLib, the result and the reassembly are Comm's. `Net/Transport.lua` keeps the queue and every rule of this addon: the gap of each distribution, `RATE`, the waits for lockdown, restriction and encounter, lifetimes, keys, retries, the saved outbox and the guild check. `Codec` and `Protocol` do not change.
@@ -34,9 +34,9 @@ The wire format may not change: players update on different days, and a raid mix
 - 1.0.5 and this version understand each other in both directions: the pieces are the same byte for byte. `Tests/test_wire_compat.lua` proves it on `RAID`, `GUILD`, `OFFICER` and `WHISPER` with the real transport of 1.0.5 (`Tests/fixtures/v1.0.5/`) on the real AceComm-3.0.
 - Differences in behaviour:
   - a short message queued behind a long one of its own priority leaves when the long one has ended, one for each gap, instead of being handed over with it; until then it can still be replaced, expire or be saved;
-  - a long message that ChatThrottleLib never answers fails with the reason `stalled` after 120 to 135 seconds, and its caller is told; before, only the destination was freed;
+  - a message that ChatThrottleLib never answers, of one piece too, fails with the reason `stalled` after 120 to 135 seconds, and its caller is told; before, only the destination of a long one was freed. It is not sent again: it may still leave later;
   - a long message that never ends is forgotten after 120 seconds, and one longer than the codec accepts is dropped while it arrives; at most 128 can be arriving together;
   - an error that a timer's callback repeats goes to the game's error window once, not at every pass.
-- The library copes with a client that has no `GetTime`, not with one whose `GetTime` raises or answers a secret value; `Compat` did. ChatThrottleLib reads it directly too, so nothing would be sent there in any case.
+- The timers start on a client that has no `GetTime`, and on one whose `GetTime` raises or answers a secret value, as those of `Compat` did (since `v0.1.0`). ChatThrottleLib reads it directly, so nothing would be sent there in any case.
 - The tests run the real modules. A change of the library reaches this addon only with a new tag in `.pkgmeta`.
-- Not verified in the game: nothing of the library has run in the real client yet.
+- Not verified in the game: this addon with the library, and receiving from another client. The three modules alone passed their own check on WoW Forever with one client (2026-12-27, `docs/checklists/M1.md` of AzerothLib).
