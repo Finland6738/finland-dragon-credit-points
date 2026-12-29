@@ -288,6 +288,8 @@ describe("minimap button", function()
 		local obj = LibStub("LibDataBroker-1.1"):GetDataObjectByName("FinlandDragonCreditPoints")
 		eq(obj.type, "launcher")
 		contains(obj.icon, "logo_64.tga")
+		-- the list of addons and the AddOn Compartment read the TOC: the same picture, not an icon of the game
+		eq(C_AddOns.GetAddOnMetadata("FinlandDragonCreditPoints", "IconTexture"), (obj.icon:gsub("%.tga$", "")))
 	end)
 
 	it("a left click toggles the window and the tooltip says so", function()

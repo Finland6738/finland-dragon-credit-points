@@ -9,7 +9,7 @@
 ## AddonCompartmentFunc: FinlandDragonCreditPoints_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: FinlandDragonCreditPoints_OnAddonCompartmentEnter
 ## AddonCompartmentFuncOnLeave: FinlandDragonCreditPoints_OnAddonCompartmentLeave
-## IconTexture: Interface\Icons\INV_Misc_Coin_01
+## IconTexture: Interface\AddOns\FinlandDragonCreditPoints\Media\logo_64
 ## X-License: GPL-3.0
 
 embeds.xml

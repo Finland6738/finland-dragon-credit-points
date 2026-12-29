@@ -29,7 +29,7 @@ The rounded rectangles, rings, shadows, glows, pill, circle and radial fall-off 
 
 ## The guild logo (`Media/logo_256.tga`, `logo_64.tga`)
 
-Made from `assets/logo-source.webp`, the guild's own logo, supplied by the repository owner as the addon's emblem. The
+Made from `assets/logo-icon.jpg`, the guild's own logo drawn for small sizes, supplied by the repository owner as the addon's emblem. The
 GPL-3.0 of the code does not by itself grant a right to use the logo for another purpose.
 
 ## The NEBULA community logo (`Media/nebula_dark_256.tga`, `nebula_light_256.tga`, `assets/nebula-logo-*.png`)

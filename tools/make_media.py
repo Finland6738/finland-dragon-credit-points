@@ -12,7 +12,7 @@ file belongs to a theme. All files are 32-bit uncompressed TGA with power-of-two
   blob_radial       128x128  radial fall-off for generated covers and soft spots
   icons             256x256  16 px cells, 40 drawn (ICON_NAMES): chevron, check, cross, skull, shield, sword, info, search, ...
                              all drawn for this addon with Pillow shapes (no third-party artwork; docs/third-party.md)
-  logo_256, logo_64          the guild logo from assets/logo-source.webp
+  logo_256, logo_64          the guild logo drawn for small sizes, from assets/logo-icon.jpg, without its margin
   nebula_dark_256, nebula_light_256   the NEBULA community logo with its word, from assets/nebula-logo-dark.png (dark
                              themes) and assets/nebula-logo-light.png (Aurora): the credits on the Info page
 
@@ -28,6 +28,9 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "FinlandDragonCreditPoints", "Media")
 SS = 4   # supersampling
+# The square of assets/logo-icon.jpg (left, top, right, bottom) that the logo textures show: the picture without its empty
+# margin, wide enough that a round mask cuts nothing that matters.
+LOGO_CROP = (58, 30, 938, 910)
 
 
 def white(mask):
@@ -262,9 +265,9 @@ def main():
     for i, name in enumerate(ICON_NAMES):
         sheet.paste(draw_icon(name), ((i % 16) * CELL, (i // 16) * CELL))
     made.append(save(white(sheet), "icons"))
-    logo = Image.open(os.path.join(ROOT, "assets", "logo-source.webp")).convert("RGBA")
+    logo = Image.open(os.path.join(ROOT, "assets", "logo-icon.jpg")).convert("RGBA")
     for size in (256, 64):
-        made.append(save(logo.resize((size, size), Image.LANCZOS), f"logo_{size}"))
+        made.append(save(logo.crop(LOGO_CROP).resize((size, size), Image.LANCZOS), f"logo_{size}"))
     for variant in ("dark", "light"):
         nebula = Image.open(os.path.join(ROOT, "assets", f"nebula-logo-{variant}.png")).convert("RGBA")
         made.append(save(nebula.resize((256, 256), Image.LANCZOS), f"nebula_{variant}_256"))

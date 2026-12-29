@@ -214,7 +214,7 @@ aperta, la finestra si apre sulla scheda Loot.
 | `shadow`, `glow` (piccolo e grande) | 128×128 | 4 × 64 KB | pre-sfocati |
 | `pill`, `circle`, `blob_radial` | 32-128 | < 100 KB | badge, switch, copertine generate |
 | foglio di icone | 256×256 | 256 KB | bianco, celle di 16 px |
-| logo | 256×256 e 64×64 | 0,28 MB | da `assets/logo-source.webp` |
+| logo | 256×256 e 64×64 | 0,28 MB | da `assets/logo-icon.jpg` |
 | copertine delle istanze (se servono) | 256×128 | ~0,3 MB in BLP DXT1 | solo quelle del pacchetto di raid attivo |
 
 Totale previsto sotto gli 8 MB di memoria video con la finestra aperta e sotto i 3 MB di file nel repository. Le

@@ -1948,7 +1948,7 @@ della finestra e nel pulsante della minimappa in ogni tema.
 5. **Progress**: una card per istanza con copertina, barra per fazione e boss con teschio e data.
 6. **Pulsante minimappa** e voce nel compartment degli addon con il logo.
 
-Il logo originale è in `assets/logo-source.webp`; per il gioco va convertito in TGA quadrato a potenza di due
+Il logo originale è in `assets/logo-source.webp`, quello disegnato per le misure piccole in `assets/logo-icon.jpg`; per il gioco il secondo va convertito in TGA quadrato a potenza di due
 (256 per la finestra, 64 per la minimappa).
 
 ---
