@@ -32,7 +32,7 @@ One step at a time, each with its own pull request:
 
 1. the version `v0.6.0` and this decision (done);
 2. Store under AceDB (done);
-3. a checklist for the game, because this addon has never run there with the library.
+3. a checklist for the game, because this addon has never run there with the library: [`docs/checklists/azerothlib.md`](../checklists/azerothlib.md) (written, the owner's run is pending).
 
 Left out on purpose: open issues, improvements, new features, any refactoring the port does not need, and a release.
 

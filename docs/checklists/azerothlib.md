@@ -1,0 +1,58 @@
+# AzerothLib in-game checklist / Checklist in gioco di AzerothLib
+
+This is the owner's check of the move to the shared library ([ADR 0013](../adr/0013-which-modules-of-azerothlib.md)) in the real WoW: Forever client: loading, saved data, timers and messages. It takes about fifteen minutes alone, and a second player for section 3. A session cannot run the game, so every item is **not verified** until the owner ticks it.
+
+Questa è la verifica del proprietario del passaggio alla libreria condivisa ([ADR 0013](../adr/0013-which-modules-of-azerothlib.md)) nel client reale di WoW: Forever: avvio, dati salvati, timer e messaggi. Richiede circa quindici minuti da soli, e un secondo giocatore per la sezione 3. Una sessione non può avviare il gioco, quindi ogni voce è **non verificata** finché il proprietario non la spunta.
+
+> Status / Stato: **checklist ready, owner run pending** / **checklist pronta, esecuzione del proprietario in attesa**.
+
+## 0. Before you start / Prima di iniziare
+
+1. Close the game. If `FinlandDragonCreditPoints.lua` is in the `SavedVariables` folder of your account, copy it somewhere else: it is your way back. / Chiudi il gioco. Se nella cartella `SavedVariables` del tuo account c'è `FinlandDragonCreditPoints.lua`, copialo altrove: serve per tornare indietro.
+2. From the repository root, on an up-to-date `main`: / Dalla radice del repository, con `main` aggiornato:
+
+   ```bash
+   python -I -X utf8 tools/fetch_libs.py
+   python -I -X utf8 tools/install_addon.py --wow "<WoW folder>"
+   ```
+
+3. Start the game (a `/reload` is not enough: there are new files) and run `/console scriptErrors 1`. / Avvia il gioco (un `/reload` non basta: ci sono file nuovi) ed esegui `/console scriptErrors 1`.
+
+Write each result as `ok`, `fail` or `not tested`, without names of characters or guilds. / Annota ogni risultato come `ok`, `fail` o `non provato`, senza nomi di personaggi o di gilda.
+
+## 1. Loading / Avvio
+
+| # | Check / Verifica | Expected / Atteso |
+|---|---|---|
+| 1.1 | Log in and wait a minute. / Entra e aspetta un minuto. | No Lua error. / Nessun errore Lua. |
+| 1.2 | Open and close the window with `/fdcp`, and click every tab. / Apri e chiudi la finestra con `/fdcp` e clicca ogni scheda. | Everything opens as before. / Tutto si apre come prima. |
+| 1.3 | `/fdcp debug`. | "Errors of the addon" says "none"; the transport line says `registered: yes`. / "Errori dell'addon" dice "nessuno"; la riga del trasporto dice `registrato: sì`. |
+
+## 2. Saved data / Dati salvati
+
+| # | Check / Verifica | Expected / Atteso |
+|---|---|---|
+| 2.1 | If you had used 1.0.5: look at the theme, the language and the profiles. / Se avevi usato la 1.0.5: guarda tema, lingua e profili. | They are as you left them. / Sono come li avevi lasciati. |
+| 2.2 | `/fdcp theme aurora`, drag the minimap button elsewhere, then `/reload`. / `/fdcp theme aurora`, sposta il pulsante della minimappa, poi `/reload`. | Theme and button stay. / Tema e pulsante restano. |
+| 2.3 | In **Settings › Profiles** make a new profile, change the theme in it, go back to the first one. Then log out to the character list and log in. / In **Impostazioni › Profili** crea un profilo nuovo, cambia il tema, torna al primo. Poi esci alla lista personaggi e rientra. | Each profile keeps its own theme. / Ogni profilo tiene il suo tema. |
+| 2.4 | Close the game completely, start it again and log in. / Chiudi del tutto il gioco, riavvialo ed entra. | Everything of 2.2 and 2.3 is still there. / C'è ancora tutto quello di 2.2 e 2.3. |
+| 2.5 | Optional. With the game closed, change `["schema"] = 1` into `["schema"] = 2` inside `["global"]` in the saved file, and keep a copy. Log in, try `/fdcp theme drago`, log out, and compare the two files. Then put the `1` back. / Facoltativo. A gioco chiuso, nel file salvato cambia `["schema"] = 1` in `["schema"] = 2` dentro `["global"]` e tienine una copia. Entra, prova `/fdcp theme drago`, esci e confronta i due file. Poi rimetti `1`. | The theme is refused with a message, and the settings and the data in the file are the same (the client may write the lines in another order). / Il tema viene rifiutato con un messaggio, e impostazioni e dati nel file sono gli stessi (il client può scrivere le righe in un altro ordine). |
+
+## 3. Messages, with a second player / Messaggi, con un secondo giocatore
+
+You need a raid group of two, both with the addon. / Serve un gruppo raid di due persone, entrambe con l'addon.
+
+| # | Check / Verifica | Expected / Atteso |
+|---|---|---|
+| 3.1 | Both with this version: make the raid, wait twenty seconds, then `/fdcp debug` on both. / Entrambi con questa versione: fate il raid, aspettate venti secondi, poi `/fdcp debug` su entrambi. | `sent`: raid 1 or more, failed 0. `received`: 1 or more, rejected 0. / `inviati`: raid 1 o più, falliti 0. `ricevuti`: 1 o più, respinti 0. |
+| 3.2 | The second player with 1.0.5 instead: the same check. / Il secondo giocatore con la 1.0.5: stessa verifica. | The same on both sides. / Lo stesso da entrambe le parti. |
+| 3.3 | `/reload` in the raid, wait twenty seconds, `/fdcp debug`. / `/reload` in raid, aspetta venti secondi, `/fdcp debug`. | No error; `sent` raid is 1 or more again. / Nessun errore; `inviati` raid è di nuovo 1 o più. |
+| 3.4 | Stay in the raid for a few minutes, enter and leave a dungeon or a raid instance. / Resta in raid qualche minuto, entra ed esci da un'istanza. | No error, and `queued` goes back to 0 outside a fight. / Nessun errore, e `in coda` torna a 0 fuori dal combattimento. |
+
+## 4. What cannot be tried yet / Cosa non si può ancora provare
+
+On WoW Forever there is no realm, so the addon does not open a season or write credits yet (the known limit of 1.0.5). For this reason the loot of a boss, the credits table and the officers' sync, which send the long messages, cannot be tried with this list: the new order of the messages stays not verified in the game. / Su WoW Forever il reame non c'è, quindi l'addon non apre ancora una season e non scrive crediti (il limite noto della 1.0.5). Per questo il loot di un boss, la tabella dei crediti e la sincronizzazione fra officer, che mandano i messaggi lunghi, non si possono provare con questa lista: il nuovo ordine dei messaggi resta non verificato in gioco.
+
+## 5. Report / Segnalazione
+
+Send the session the items with `fail` or `not tested` and the text of `/fdcp debug`. To go back to 1.0.5, install its package again: it reads the same saved file. / Invia alla sessione le voci `fail` o `non provato` e il testo di `/fdcp debug`. Per tornare alla 1.0.5 reinstalla il suo pacchetto: legge lo stesso file salvato.
