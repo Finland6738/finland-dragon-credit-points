@@ -4,9 +4,10 @@
 -- encounter, a RAID message waiting while the character is not in a raid, a default lifetime for RAID messages, and the
 -- guild key from Core/Config.lua.
 --
--- The wire below this queue is AzerothLib-Comm-1.0 (Libs/AzerothLib, ADR 0012): it cuts a text into pieces, hands them to
--- ChatThrottleLib, says how it ended, and puts together what arrives. Whatever waits, waits here: a message is given to
--- Comm only when it may leave now, so nothing ever waits in Comm, where the rules below could not reach it.
+-- The wire below this queue is AzerothLib-Comm-1.0 (Libs/AzerothLib, ADR 0012 and 0013): it cuts a text into pieces, hands
+-- them to ChatThrottleLib a few at a time, the most urgent first, says how it ended, and puts together what arrives. What
+-- waits for one of the rules below waits here: a message is given to Comm only when it may leave now. From then on these
+-- rules do not reach it, and its pieces may still wait in Comm for their turn.
 --
 --   Transport:Send(dist, msg, opts)   dist = RAID | GUILD | OFFICER | WHISPER, msg = { t = "HELLO", ... fields ... },
 --                                     opts = { target, prio = ALERT|NORMAL|BULK, key, ttl, rateGroup, onSent, onFail }
@@ -154,7 +155,8 @@ end
 
 -- wire(prio, text, dist, target, done): `done(result)` is called once, when every piece has been answered (the others of a
 -- refused message still leave): the result code of the client (0 = accepted), the first refusal, or a string when the
--- message did not reach the client ("nolib", "error: ...") or was never answered ("stalled"). Comm gets no key: the keys of
+-- message did not reach the client ("nolib", "error: ...") or had begun and then nothing of it was answered for 120 seconds
+-- ("stalled": the pieces already handed over, four at most, may still leave). Comm gets no key: the keys of
 -- this queue are one set for every destination, those of Comm are one set for each. Tests of the queue's timing replace
 -- this function.
 function Transport.wire(prio, text, dist, target, done)
@@ -169,7 +171,8 @@ end
 -- ChatThrottleLib sends the pieces of different priorities in turns: two long messages to one destination would cross and
 -- both be lost (issue 145). So a destination takes one long message at a time, whatever its priority; the others wait in
 -- the queue, and the other destinations go on. Comm keeps the same rule for its own callers; here it has nothing to do,
--- because a message that waited there would escape the lockdown, its lifetime, the guild check and the saved queue.
+-- because a message that waited there for a long one to end would escape the lockdown, its lifetime, the guild check and the
+-- saved queue.
 --
 -- A message of one piece of another priority does not wait: it is delivered at once and leaves the pieces being gathered
 -- alone. One of the same priority waits for the end: a piece of the long message may be refused, and then the whole of it

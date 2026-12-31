@@ -768,8 +768,8 @@ describe("long messages to one destination (F0.3)", function()
 	local function long(seed, t) return { t = t or "REC", s = noise(2500, seed), r = {} } end
 	local function snap(seed) return { t = "SNAP", d = { noise(2500, seed) } } end
 
-	-- ChatThrottleLib past its hard start and with no bandwidth saved up: every piece waits in its queues, where the
-	-- priorities take turns
+	-- ChatThrottleLib past its hard start and with no bandwidth saved up: no piece leaves at once. Comm gives it four at a
+	-- time, the most urgent first, and the others wait in Comm
 	local function congested()
 		types()
 		truthy(#frame(Codec():Encode("REC", long(1))) >= 8, "the long messages of these tests have many pieces")
@@ -795,7 +795,7 @@ describe("long messages to one destination (F0.3)", function()
 		local out = {}
 		for _, args in ipairs(seen) do out[#out + 1] = describeMsg(args[1]) end
 		deepEq(ace, out, "AceComm and Comm read the same")
-		eq(Comm():Stats("FDCP1").waited, 0, "nothing ever waits in Comm")
+		eq(Comm():Stats("FDCP1").waited, 0, "no message ever waits in Comm for another one")
 		if not inOrder then table.sort(out) end
 		return out
 	end

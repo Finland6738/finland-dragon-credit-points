@@ -937,7 +937,7 @@ describe("degradation sweep", function()
 			function() return C.Calendar.Open(), C.Calendar.MonthInfo(0), C.Calendar.DayEvents(0, 20), C.Calendar.OpenEvent(0, 20, 1),
 				C.Calendar.NumInvites(), C.Calendar.Invite(1), C.Calendar.CloseEvent() end,
 			function() return C.ServerTime(), C.ServerDay(), C.Now() end,
-			-- the timers are AzerothLib's (v0.1.0): without a clock, or with one that raises or answers a secret, they still start
+			-- the timers are AzerothLib's: without a clock, or with one that raises or answers a secret, they still start
 			function() return FDCP.Timers:After(1, function() end), FDCP.Timers:Every(1, function() end) end,
 			function() return C.CBOR.Encode({}), C.CBOR.Decode("x"), C.Base64.Encode("x"), C.Base64.Decode("x"), C.Compress.Deflate("x"),
 				C.Compress.Inflate("x") end,
