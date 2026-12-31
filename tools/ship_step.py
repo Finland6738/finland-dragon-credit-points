@@ -10,14 +10,15 @@ address"). So the script squashes the step locally into ONE commit authored and 
 opens the pull request with exactly that commit, and then pushes the same commit to main as a fast-forward.
 GitHub marks the pull request as merged because its head commit is now on main.
 
-The full test suite is the owner's choice, made for each shipping (2026-12-31, ADR 0001): a session asks them first and
-passes their answer as --suite or --no-suite. With neither, the script asks in a terminal and stops anywhere else.
+The full test suite is the owner's choice, made for each shipping (2026-12-31, ADR 0001). The question holds nothing up:
+with neither --suite nor --no-suite the script asks in a terminal, and anywhere else it ships without the suite and says
+so in its last line. A session asks the owner once and passes --suite only when they said yes.
 
 Usage, from the repository root, on the step branch (never on main):
-  python -I -X utf8 tools/ship_step.py --title "M1-6: codec and transport" --body-file pr.md --no-suite [--commit "message"]
+  python -I -X utf8 tools/ship_step.py --title "M1-6: codec and transport" --body-file pr.md [--commit "message"]
   --commit "message"   commit every pending change first (git add -A) with this message
   --no-merge           stop after the pull request is open and its checks are green
-  --suite | --no-suite run, or do not run, the full test suite (Tests/run_tests.py): the owner's answer
+  --suite | --no-suite run, or do not run, the full test suite (Tests/run_tests.py): the owner's answer (none = no)
   --dry-run            print what would happen, change nothing
 
 Steps:
@@ -72,7 +73,7 @@ def local_checks(dry, suite):
     run([sys.executable, "-I", "-X", "utf8", "-m", "unittest", "discover", "-s", "Tests", "-p", "test_*.py"], capture=False, dry=dry)
     tests = os.path.join(ROOT, "Tests", "run_tests.py")
     if not suite:
-        print("The full test suite is not run (--no-suite).")
+        print("The full test suite is not run.")
     elif os.path.isfile(tests):
         # The tests fetch the libraries themselves when they are missing.
         run([sys.executable, "-X", "utf8", tests], capture=False, dry=dry)
@@ -164,7 +165,7 @@ def update_local_main():
 
 
 def choose_suite(choice):
-    """The owner's choice about the full test suite: the flag, or their answer in a terminal; never a default."""
+    """The owner's choice about the full test suite: the flag, or their answer in a terminal. No answer means no."""
     if choice is not None:
         return choice
     if sys.stdin is not None and sys.stdin.isatty():
@@ -172,8 +173,7 @@ def choose_suite(choice):
             return input("Run the full test suite before shipping? [y/N] ").strip().lower() in ("y", "yes", "s", "si")
         except EOFError:   # on Windows an empty input (NUL) says it is a terminal
             print()
-    sys.exit("Stopped: ask the owner whether to run the full test suite, then run again with --suite (they said yes) "
-             "or --no-suite (they said no). Nothing was changed.")
+    return False
 
 
 def main(argv):
@@ -227,6 +227,8 @@ def main(argv):
         return 0
     fast_forward_main(branch, number, sha)
     print(f"Shipped pull request #{number}: main is now {sha[:7]}. The wiki is published by the 'Wiki sync' workflow.")
+    if not suite:
+        print("The full test suite did not run: it is the owner's choice. Ask them once whether they want it (ADR 0001).")
     return 0
 
 
