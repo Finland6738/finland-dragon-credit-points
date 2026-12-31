@@ -18,5 +18,6 @@
 	<Include file="Libs\LibDBIcon-1.0\LibDBIcon-1.0\lib.xml"/>
 	<Include file="Libs\AzerothLib\AzerothLib-Bus-1.0\AzerothLib-Bus-1.0.xml"/>
 	<Include file="Libs\AzerothLib\AzerothLib-Comm-1.0\AzerothLib-Comm-1.0.xml"/>
+	<Include file="Libs\AzerothLib\AzerothLib-Store-1.0\AzerothLib-Store-1.0.xml"/>
 	<Include file="Libs\AzerothLib\AzerothLib-Timers-1.0\AzerothLib-Timers-1.0.xml"/>
 </Ui>

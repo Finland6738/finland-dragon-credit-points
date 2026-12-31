@@ -1,7 +1,7 @@
 # 0013. Which modules of AzerothLib this addon takes, and version 0.6.0
 
-- Status: Accepted by the owner. Bus, Comm and Timers are in use from `v0.6.0`; Store is accepted and not built yet
-- Date: 2026-12-31 (chore/azerothlib-0-6-0)
+- Status: Accepted by the owner. Bus, Comm, Timers and Store are in use, from `v0.6.0`
+- Date: 2026-12-31 (chore/azerothlib-0-6-0; Store: chore/azerothlib-store)
 
 ## Context
 
@@ -18,7 +18,7 @@ The three modules in use kept their names, arguments and results since `v0.1.0`,
 | Bus | **yes**, in use | [ADR 0012](0012-network-base-from-a-shared-library.md) |
 | Comm | **yes**, in use | [ADR 0012](0012-network-base-from-a-shared-library.md); what changed is [below](#what-changes-with-the-comm-of-v060) |
 | Timers | **yes**, in use | [ADR 0012](0012-network-base-from-a-shared-library.md) |
-| Store | **yes**, not built yet | It opens saved data with a schema number, whole or not at all, and leaves newer or damaged data as it was. It will work under AceDB, which stays. The owner wants it now: nobody has used this addon yet, so the risk for saved data is low now and would grow later |
+| Store | **yes**, in use | It opens saved data with a schema number, whole or not at all, and leaves newer or damaged data as it was. It works under AceDB, which stays: [below](#store-under-acedb). The owner wants it now: nobody has used this addon yet, so the risk for saved data is low now and would grow later |
 | Safe | no | `Core/Compat.lua` does the same work. It answers `restricted` also from the words of an error, and asks `issecrettable` where Safe asks `canaccesstable`: to keep the same answers, most of our code would have to stay |
 | Client | no | Its key of a guild without a realm is `/<guild>`; ours is `Forever/<guild>`, and it is saved. It also notices about two seconds later that the player has left a guild |
 | Report | no | It would change the text of `/fdcp debug` and hide less: ours takes every quoted text out of an error |
@@ -30,8 +30,8 @@ The folder `Libs/AzerothLib` holds the whole repository at the tag, as for the o
 
 One step at a time, each with its own pull request:
 
-1. the version `v0.6.0` and this decision (this step);
-2. Store under AceDB;
+1. the version `v0.6.0` and this decision (done);
+2. Store under AceDB (done);
 3. a checklist for the game, because this addon has never run there with the library.
 
 Left out on purpose: open issues, improvements, new features, any refactoring the port does not need, and a release.
@@ -48,6 +48,26 @@ Read in the code of the module, and tried offline with this addon.
 
 [ADR 0012](0012-network-base-from-a-shared-library.md) says that a message never waits in Comm. That needs precision. No message waits there for *another long one to end*: that is still the work of `Net/Transport.lua`. But a message already handed over may now wait in Comm **for its turn**. Before, it waited in ChatThrottleLib. In both places the queue of this addon cannot reach it: a lockdown, a lifetime, a change of guild or the outbox saved at logout do not apply to it any more. So nothing is lost that was there before, and `Net/Transport.lua` changes only in its comments.
 
+## Store under AceDB
+
+`Core/Config.lua` opens `FinlandDragonCreditPointsDB` with Store, then gives AceDB **the table** (`store.data`), not the name of the variable.
+
+- **The file does not change.** The number stays at `global.schema`, and is still 1. After the same three sessions, from four different starting files, 1.0.5 and this version leave the same content in the file, so each opens what the other wrote.
+- **The number is no longer one of AceDB's defaults.** AceDB takes out at the logout every value equal to a default. The defaults themselves stay with AceDB; Store's `Fill` is not used.
+- **A migration step gets a copy of the whole saved table**, before AceDB sees it: `data.global`, `data.profiles`. Before, it got AceDB's `global`. Step 1 is the only one so far.
+- **`Config:IsReadOnly()` is still a yes or no**, yes for each of the three reasons of Store. The reason is in the log: `SCHEMA_NEWER`, `MIGRATION_FAILED`, `SCHEMA_DAMAGED`. The player is told what was told before: a refused change answers that the data comes from a newer version, which is right for the first reason only.
+
+What is different, inherent in the module and told to the owner:
+
+| The file | Before | Now |
+|---|---|---|
+| was written by a newer version | read-only for our own code, but AceDB and the minimap button could still write in it | a copy is used: the file stays as it was |
+| cannot be brought to today's version | the steps already done stayed | nothing of it changes, and the game's error handler is told |
+| has a number that is no number (a text) | loading stopped with an error | read-only, the file stays as it was |
+| has a number that is not whole, or below 0 | read-only, or taken as good (0.5), and the file could be written | read-only, the file stays as it was |
+
+`FinlandDragonCreditPointsCharDB` has no number and stays as it is. The ledger and the saved session keep the numbers of their own.
+
 ## Alternatives considered
 
 - **Stay at `v0.1.0`.** Nothing to check again, but an urgent message can wait for minutes behind a long one, and Store does not exist there.
@@ -56,6 +76,6 @@ Read in the code of the module, and tried offline with this addon.
 
 ## Consequences
 
-- No change in the behaviour of this addon's own code. With only the tag changed, the full offline suite passed as with `v0.1.0` (1802 of 1802).
+- The version alone changed nothing in this addon's own code; Store changes only the cases in the table above. With only the tag changed, the full offline suite passed as with `v0.1.0` (1802 of 1802).
 - A newer tag is still a normal pull request that changes `.pkgmeta`.
-- **None of this was seen in the game with this addon**: neither the library, nor the new order of the messages, nor receiving from another client. The three modules, the same files as in `v0.5.0`, passed the library's own check on WoW Forever with one client on 2026-12-27.
+- **None of this was seen in the game with this addon**: neither the library, nor the saved data opened with Store, nor the new order of the messages, nor receiving from another client. The three modules, the same files as in `v0.5.0`, passed the library's own check on WoW Forever with one client on 2026-12-27.

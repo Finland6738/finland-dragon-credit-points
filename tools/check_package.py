@@ -47,7 +47,7 @@ FORBIDDEN_SUFFIXES = (".md", ".pyc", ".ini")
 # The shared library (ADR 0012): an external of .pkgmeta at a tag. Its modules are loaded by embeds.xml, after what they
 # need, and its folder ships with its own licence (MIT).
 AZEROTHLIB = "Libs/AzerothLib"
-AZEROTHLIB_MODULES = ("AzerothLib-Bus-1.0", "AzerothLib-Comm-1.0", "AzerothLib-Timers-1.0")
+AZEROTHLIB_MODULES = ("AzerothLib-Bus-1.0", "AzerothLib-Comm-1.0", "AzerothLib-Store-1.0", "AzerothLib-Timers-1.0")
 AZEROTHLIB_NEEDS = ("Libs/Ace3/LibStub/LibStub.lua", "Libs/Ace3/AceComm-3.0/ChatThrottleLib.lua")
 
 

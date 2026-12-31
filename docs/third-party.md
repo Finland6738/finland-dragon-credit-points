@@ -53,5 +53,5 @@ versions pinned in `.pkgmeta`; each is a whole repository at a tag and keeps its
 
 [AzerothLib](https://github.com/Finland6738/azeroth-lib) (v0.6.0, Copyright (c) 2026 Finland6738) is embedded in the
 same way under the **MIT licence**, whose text ships as `Libs/AzerothLib/LICENSE`. MIT code may be part of a GPL-3.0 addon.
-Its modules Bus, Comm and Timers are used unmodified ([ADR 0012](adr/0012-network-base-from-a-shared-library.md)); the others
+Its modules Bus, Comm, Store and Timers are used unmodified ([ADR 0012](adr/0012-network-base-from-a-shared-library.md)); the others
 are in the folder and are not loaded ([ADR 0013](adr/0013-which-modules-of-azerothlib.md)).

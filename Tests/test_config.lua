@@ -396,25 +396,6 @@ describe("schema", function()
 		falsy(config():IsReadOnly())
 	end)
 
-	it("migrates step by step, in order, and stops at a failing step", function()
-		local order = {}
-		local steps = {
-			[1] = function(g) order[#order + 1] = 1; g.a = 1 end,
-			[2] = function(g) order[#order + 1] = 2; g.b = g.a + 1 end,
-			[3] = function() error("bad") end,
-			[4] = function() order[#order + 1] = 4 end,
-		}
-		local g = {}
-		local ok, v = config().Migrate(g, 0, 4, steps)
-		falsy(ok); eq(v, 2)
-		deepEq(order, { 1, 2 })
-		eq(g.b, 2)
-		ok, v = config().Migrate({}, 2, 4, { [3] = function() end })
-		falsy(ok); eq(v, 3, "a missing step stops too")
-		ok, v = config().Migrate({}, 2, 2, {})
-		truthy(ok); eq(v, 2)
-	end)
-
 	it("an old database (schema 0 data) is migrated at load", function()
 		FinlandDragonCreditPointsDB = { global = { schema = 0, guilds = { ["R/G"] = { kept = 1 } } } }
 		Mock.Reload()
@@ -435,6 +416,193 @@ describe("schema", function()
 		Mock.Reload()
 		eq(FinlandDragonCreditPointsDB.global.schema, newer, "the version is not lowered")
 		contains(table.concat(FDCP.Log.Lines(), "\n"), "SCHEMA_NEWER")
+	end)
+end)
+
+-- AzerothLib-Store under AceDB (ADR 0013). A login here is T.boot with a saved table, the end of a session is /reload.
+local function copy(v)
+	if type(v) ~= "table" then return v end
+	local out = {}
+	for k, x in pairs(v) do out[k] = copy(x) end
+	return out
+end
+
+local function openWith(db) T.boot(function() FinlandDragonCreditPointsDB = copy(db) end) end
+-- The number in the text written at the last logout: after the login Store would have put a missing one back.
+local function writtenNumber()
+	return assert(loadstring("return " .. Mock.savedText.FinlandDragonCreditPointsDB))().global.schema
+end
+local function logText() return table.concat(FDCP.Log.Lines(), "\n") end
+
+-- What 1.0.5 leaves in the file: the number, two profiles without the values equal to a default, a guild with its ledger.
+local function file105()
+	return {
+		global = { schema = 1, language = "itIT", guilds = { ["TestRealm/Keepers"] = {
+			season = "s1", ledger = { schema = 1, events = { { id = "a:1", author = "a", seq = 1, payload = { credits = 100 } } } } } } },
+		profiles = { Default = { rollSeconds = 45, minimap = { hide = true } }, Raid = { theme = "aurora" } },
+		profileKeys = { ["Aurel - TestRealm"] = "Raid" },
+	}
+end
+
+-- A session that tries to write everywhere: the settings, the language, the profiles, a new guild, and the tables themselves.
+local function writeEverywhere()
+	local c = config()
+	c:Set("rollSeconds", 77); c:SetLanguage("enUS"); c:NewProfile("New"); c:ResetProfile()
+	Mock.guild.Set({ name = "Fresh" }); c:UpdateGuildKey(); c:GuildData()
+	c.db.global.language = "enUS"
+	c.db.global.guilds["R/G"] = { made = 1 }
+	c.db.profile.rollSeconds = 99
+	c.db.profile.minimap.minimapPos = 12
+end
+
+describe("saved data: the file does not change its shape", function()
+	it("a file of 1.0.5 opens with everything in it, and stays writable", function()
+		openWith(file105())
+		falsy(config():IsReadOnly())
+		eq(config():GetLanguage(), "itIT")
+		eq(config().db.profiles.Default.rollSeconds, 45)
+		eq(config().db.profiles.Raid.theme, "aurora")
+		deepEq(config():GuildData("TestRealm/Keepers"), file105().global.guilds["TestRealm/Keepers"])
+		truthy(config():SelectProfile("Raid"))
+		eq(config():Get("theme"), "aurora")
+		truthy(config():Set("rollSeconds", 50))
+		Mock.Reload()
+		eq(config():Get("rollSeconds"), 50)
+		eq(FinlandDragonCreditPointsDB.global.schema, 1)
+		isNil(FinlandDragonCreditPointsDB.setAside)
+		eq(#Mock.errors, 0)
+	end)
+
+	it("it is not migrated again, and the saved table itself is in use", function()
+		openWith(file105())
+		falsy(logText():find("MIGRAT", 1, true))
+		eq(config().db.sv, FinlandDragonCreditPointsDB)
+	end)
+
+	it("the number stays in the file with every setting at its default", function()
+		for _ = 1, 3 do
+			eq(FinlandDragonCreditPointsDB.global.schema, 1)
+			falsy(config():IsReadOnly())
+			FDCP.Config.db.global.language = "auto"
+			Mock.Reload()
+			eq(writtenNumber(), 1)
+		end
+		isNil(FDCP.Config.defaults.global.schema, "never a default: AceDB would take it out")
+	end)
+
+	it("the number survives a new, copied, reset and deleted profile", function()
+		openWith(file105())
+		truthy(config():NewProfile("Third"))
+		truthy(config():CopyProfile("Default"))
+		eq(config():Get("rollSeconds"), 45)
+		truthy(config():ResetProfile())
+		eq(config():Get("rollSeconds"), 30)
+		truthy(config():SelectProfile("Raid"))
+		truthy(config():DeleteProfile("Third"))
+		Mock.Reload()
+		eq(writtenNumber(), 1)
+		falsy(config():IsReadOnly())
+		eq(config():GuildData("TestRealm/Keepers").season, "s1")
+		eq(config().db.profiles.Default.rollSeconds, 45)
+	end)
+
+	it("a file without a number is migrated and keeps what it holds", function()
+		local file = file105()
+		file.global.schema = nil
+		openWith(file)
+		falsy(config():IsReadOnly())
+		eq(FinlandDragonCreditPointsDB.global.schema, 1)
+		eq(config():GuildData("TestRealm/Keepers").season, "s1")
+		contains(logText(), "MIGRATED")
+		openWith({ profiles = { Default = { rollSeconds = 45 } } })
+		eq(FinlandDragonCreditPointsDB.global.schema, 1)
+		eq(config().db.profiles.Default.rollSeconds, 45)
+	end)
+end)
+
+describe("saved data that must not be written", function()
+	-- opens `file`, writes everywhere, ends the session: the file is as it was
+	local function untouched(file, code)
+		openWith(file)
+		truthy(config():IsReadOnly())
+		contains(logText(), code)
+		writeEverywhere()
+		deepEq(FinlandDragonCreditPointsDB, file, "during the session")
+		Mock.Reload()
+		deepEq(FinlandDragonCreditPointsDB, file, "after the logout")
+		truthy(config():IsReadOnly())
+	end
+
+	it("a newer file is the same after the session, also a value equal to a default of today", function()
+		local file = file105()
+		file.global.schema = config().SCHEMA + 1
+		file.global.later = { 1, 2 }
+		file.profiles.Default.rollSeconds = 30
+		untouched(file, "SCHEMA_NEWER")
+		eq(config():GuildData("TestRealm/Keepers").season, "s1", "it can be read")
+	end)
+
+	it("a number that is not a whole number: the file stays, and the addon starts", function()
+		for _, bad in ipairs({ "1", 1.5, -1, true }) do
+			local file = file105()
+			file.global.schema = bad
+			untouched(file, "SCHEMA_DAMAGED")
+			eq(#Mock.errors, 0)
+		end
+	end)
+
+	it("a saved variable that is no table stays as it is", function()
+		openWith("broken")
+		truthy(config():IsReadOnly())
+		writeEverywhere()
+		Mock.Reload()
+		eq(FinlandDragonCreditPointsDB, "broken")
+	end)
+
+	-- Setup again on `file`, with these steps: what a later version with a new schema will do
+	local function setupWith(file, schema, steps)
+		FinlandDragonCreditPointsDB = copy(file)
+		local c = config()
+		c.db, c.SCHEMA, c.migrations = nil, schema, steps
+		FDCP.Log.Clear()
+		c:Setup()
+		return c
+	end
+
+	it("a failing step changes nothing, not even what the steps before it did, and names nobody in the log", function()
+		local file, order = file105(), {}
+		local c = setupWith(file, 4, {
+			[2] = function(data) order[#order + 1] = 2; data.global.guilds = {} end,
+			[3] = function(data) order[#order + 1] = 3; error("no ledger in " .. next(data.profileKeys)) end,
+			[4] = function() order[#order + 1] = 4 end,
+		})
+		deepEq(order, { 2, 3 })
+		eq(#Mock.errors, 1, "the game's error handler is told")
+		Mock.ClearErrors()
+		truthy(c:IsReadOnly())
+		deepEq(FinlandDragonCreditPointsDB, file)
+		eq(c:GuildData("TestRealm/Keepers").season, "s1", "the session works on the old data")
+		contains(logText(), "MIGRATION_FAILED 4 step 3")
+		falsy(logText():find("Aurel", 1, true))
+		c = setupWith(file, 2, { [2] = function(data) data.global.guilds["TestRealm/Keepers"].f = function() end end })
+		truthy(c:IsReadOnly())
+		deepEq(FinlandDragonCreditPointsDB, file)
+		contains(logText(), "MIGRATION_FAILED")
+		falsy(logText():find("Keepers", 1, true))
+	end)
+
+	it("a missing step is a failure; with all of them the file is migrated in order", function()
+		local file = file105()
+		truthy(setupWith(file, 3, { [2] = function() end }):IsReadOnly())
+		deepEq(FinlandDragonCreditPointsDB, file)
+		local c = setupWith(file, 3, {
+			[2] = function(data) data.global.a = 1 end,
+			[3] = function(data) data.global.b = data.global.a + 1 end,
+		})
+		falsy(c:IsReadOnly())
+		eq(FinlandDragonCreditPointsDB.global.schema, 3)
+		eq(FinlandDragonCreditPointsDB.global.b, 2)
+		eq(c.db.sv, FinlandDragonCreditPointsDB)
 	end)
 end)
 

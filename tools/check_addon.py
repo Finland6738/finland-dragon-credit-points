@@ -25,7 +25,8 @@ LUA_DIRS = ("Core", "Domain", "Adapters", "App", "Net", "UI")
 # The libraries embeds.xml must load (M1-1): Ace3 modules, LibDataBroker, LibDBIcon, and the modules of
 # AzerothLib with the ChatThrottleLib they send through (AceComm itself is not loaded, ADR 0012).
 REQUIRED_EMBEDS = ("AceAddon-3.0", "AceDB-3.0", "AceDBOptions-3.0", "AceEvent-3.0", "AceTimer-3.0",
-                   "ChatThrottleLib.lua", "AzerothLib-Bus-1.0.xml", "AzerothLib-Comm-1.0.xml", "AzerothLib-Timers-1.0.xml",
+                   "ChatThrottleLib.lua", "AzerothLib-Bus-1.0.xml", "AzerothLib-Comm-1.0.xml", "AzerothLib-Store-1.0.xml",
+                   "AzerothLib-Timers-1.0.xml",
                    "AceLocale-3.0", "AceConfig-3.0", "LibDataBroker-1.1", "LibDBIcon-1.0")
 
 

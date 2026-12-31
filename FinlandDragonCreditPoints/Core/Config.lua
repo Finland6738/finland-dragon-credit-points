@@ -1,8 +1,10 @@
 -- Config: SavedVariables, profiles, per-guild data, validation and schema migrations (docs/ANALISI.md §8.3, §10). Lua 5.1.
 -- * FinlandDragonCreditPointsDB (AceDB): profiles hold the settings; db.global.guilds["<realm>/<guild>"] holds the data
 --   of one guild (seasons, ledger, snapshots from later steps), so two guilds never mix.
--- * db.global.schema is the schema version. Migrations run one version at a time. A database written by a newer
---   addon opens read-only: nothing is migrated and every write is refused, so an old client never damages it.
+-- * db.global.schema is the schema version. AzerothLib-Store-1.0 (Libs/AzerothLib, ADR 0013) opens the saved table and
+--   migrates it, one version at a time, whole or not at all; AceDB works on what Store gives. A database written by a
+--   newer addon, damaged, or whose migration failed opens read-only: every write is refused, and the table in use is a
+--   copy, so the file stays as it was. Never touch the global by its name: work on Config.db.
 -- * FinlandDragonCreditPointsCharDB: per-character data (window positions, personal choices).
 local ADDON_NAME, ns = ...
 ns = ns or {}
@@ -23,15 +25,18 @@ Config.DEV = true
 
 Config.SCHEMA = 1   -- bump it together with a new entry in Config.migrations
 
--- migrations[n] upgrades a database from schema n-1 to n; it receives the AceDB `global` table.
+-- migrations[n] upgrades a database from schema n-1 to n, in place; it raises to give up. It receives a copy of the whole
+-- saved table before AceDB sees it (data.global, data.profiles): a value equal to its default is not there.
 Config.migrations = {
-	[1] = function(global)   -- the first schema: make sure the containers exist
-		global.guilds = global.guilds or {}
+	[1] = function(data)   -- the first schema: make sure the containers exist
+		data.global = data.global or {}
+		data.global.guilds = data.global.guilds or {}
 	end,
 }
 
 Config.defaults = {
-	global = { schema = 0, guilds = {}, language = "auto" },   -- language: personal, "auto" = the client's (needs /reload)
+	-- the schema number is not a default: AceDB takes out at the logout what is equal to one
+	global = { guilds = {}, language = "auto" },   -- language: personal, "auto" = the client's (needs /reload)
 	profile = {
 		guildLanguage = "enUS",   -- language of the texts sent to everyone (M1-5)
 		rollSeconds = 30,
@@ -57,26 +62,23 @@ Config.validators = {
 	sounds = { type = "boolean" },
 }
 
--- Runs the steps from `from` to `to` on `global`. A failing step stops there and leaves the version at the last good
--- one. Returns ok, version reached.
-function Config.Migrate(global, from, to, steps)
-	steps = steps or Config.migrations
-	local version = from
-	for n = from + 1, to do
-		local step = steps[n]
-		if type(step) ~= "function" then
-			log("error", "MIGRATION_MISSING", n)
-			return false, version
-		end
-		local ok, err = pcall(step, global)
-		if not ok then
-			log("error", "MIGRATION_FAILED", n, plain(tostring(err):sub(1, 80)))
-			return false, version
-		end
-		version = n
-		log("info", "MIGRATED", n)
+-- Opens the saved table with Store and logs what happened. Returns the store.
+local function openSaved()
+	local store = LibStub("AzerothLib-Store-1.0"):Open("FinlandDragonCreditPointsDB",
+		{ schema = Config.SCHEMA, field = "global.schema", steps = Config.migrations })
+	if store.readOnly == "newer" then
+		log("warn", "SCHEMA_NEWER", store.found, Config.SCHEMA)
+	elseif store.readOnly == "failed" then
+		-- only where it stopped ("step 2", "result"): the rest may name a guild or a player, and the error of a step went
+		-- to the game's error handler
+		local why = store.why:match("^step %d+") or store.why:match("^%a+")
+		log("error", "MIGRATION_FAILED", Config.SCHEMA, plain(why))
+	elseif store.readOnly then
+		log("error", "SCHEMA_DAMAGED", Config.SCHEMA)
+	elseif not store.fresh and store.found ~= Config.SCHEMA then
+		log("info", "MIGRATED", Config.SCHEMA)
 	end
-	return true, version
+	return store
 end
 
 -- The guild key "<realm>/<guild>", or nil when the player has no guild (or the game does not say which one yet).
@@ -139,18 +141,9 @@ end
 
 function Config:Setup()
 	if self.db then return self.db end
-	local AceDB = LibStub("AceDB-3.0")
-	self.db = AceDB:New("FinlandDragonCreditPointsDB", Config.defaults, true)
-	local global = self.db.global
-	self.readOnly = false
-	if (global.schema or 0) > Config.SCHEMA then
-		self.readOnly = true
-		log("warn", "SCHEMA_NEWER", global.schema, Config.SCHEMA)
-	else
-		local ok = Config.Migrate(global, global.schema or 0, Config.SCHEMA)
-		global.schema = ok and Config.SCHEMA or global.schema
-		if not ok then self.readOnly = true end   -- a half-migrated database is not written to either
-	end
+	local store = openSaved()
+	self.readOnly = store.readOnly ~= nil
+	self.db = LibStub("AceDB-3.0"):New(store.data, Config.defaults, true)   -- the table, not the name: it may be a copy
 	if ns.Locale then ns.Locale.SetActive(self:GetLanguage() ~= "auto" and self:GetLanguage() or nil) end
 	FinlandDragonCreditPointsCharDB = FinlandDragonCreditPointsCharDB or {}
 	self.char = FinlandDragonCreditPointsCharDB
