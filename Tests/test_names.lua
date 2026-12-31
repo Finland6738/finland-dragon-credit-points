@@ -293,7 +293,7 @@ describe("names in the settings and the dialogs", function()
 		eq(CS:Label(target), FDCP.L["ML_PENALIZE"]:format("2") .. "?")
 		contains(CS:Question(target), "Aurel Bell")
 		target.member = "Aurel-TestRealm"
-		isNil(CS:Question(target)); contains(CS:Label(target), "Aurel")
+		contains(CS:Question(target), "Aurel"); falsy(CS:Label(target):find("Aurel", 1, true), "with a realm too")
 	end)
 end)
 

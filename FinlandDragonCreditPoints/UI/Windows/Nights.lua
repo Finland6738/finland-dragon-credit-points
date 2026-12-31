@@ -13,7 +13,8 @@ if ns.addon then ns.addon.NightsWindow = NightsWindow end   -- also reachable fr
 local Theme, Widgets = ns.Theme, ns.Widgets
 local L = ns.L
 
-NightsWindow.LINEUP_ROWS, NightsWindow.ROW_H = 7, 24
+NightsWindow.LINEUP_ROWS, NightsWindow.ROW_H = 7, 24   -- LINEUP_ROWS: at most, fewer in a low window
+NightsWindow.TABLE_MIN = 130                            -- the height the attendance keeps under the lineup
 NightsWindow.STATES = { "raid", "bench", "absent" }
 
 local function NC() return ns.NightController end
@@ -151,7 +152,11 @@ function NightsWindow:Build(pane)
 	root.attTitle = Theme.NewText(root, "Eyebrow", "accent-text")
 	root.attTitle:SetText(L["NIGHT_ATTENDANCE"]:upper())
 	root.attTitle:Hide()
-	root:SetScript("OnSizeChanged", function() NightsWindow:Layout() end)
+	root:SetScript("OnSizeChanged", function()
+		local rows = root.rowsShown
+		NightsWindow:Layout()
+		if root.rowsShown ~= rows then NightsWindow:Refresh() end
+	end)
 	self:Layout()
 	return root
 end
@@ -173,16 +178,19 @@ function NightsWindow:Layout()
 	local width = (root:GetWidth() or 0) > 100 and root:GetWidth() or 920
 	local gap = 14
 	local w = math.floor((width - gap * 2) / 3)
+	local height = (root:GetHeight() or 0) > 100 and root:GetHeight() or 560
+	local under = root.table and root.table:IsShown() and self.TABLE_MIN or 0
+	root.rowsShown = math.min(math.max(math.floor((height - 96 - 44 - under) / self.ROW_H), 3), self.LINEUP_ROWS)
 	for i, state in ipairs(self.STATES) do
 		local col = root.cols[state]
-		col:SetWidth(w)
+		col:SetSize(w, root.rowsShown * self.ROW_H + 44)
 		col:ClearAllPoints()
 		col:SetPoint("TOPLEFT", root, "TOPLEFT", (i - 1) * (w + gap), -96)
 		for _, row in ipairs(col.rows) do fitRow(col, row) end
 	end
 	fitLines(root)
 	root.attTitle:ClearAllPoints()
-	root.attTitle:SetPoint("TOPLEFT", root, "TOPLEFT", 0, -96 - (self.LINEUP_ROWS * self.ROW_H + 44) - 12)
+	root.attTitle:SetPoint("TOPLEFT", root, "TOPLEFT", 0, -96 - (root.rowsShown * self.ROW_H + 44) - 12)
 	if root.table then
 		root.table:ClearAllPoints()
 		root.table:SetPoint("TOPLEFT", root.attTitle, "BOTTOMLEFT", 0, -6)
@@ -215,7 +223,7 @@ end
 function NightsWindow:Scroll(state, delta)
 	local col = self.root and self.root.cols[state]
 	if not col then return end
-	col.offset = math.min(math.max(col.offset + delta, 0), math.max((col.total or 0) - self.LINEUP_ROWS, 0))
+	col.offset = math.min(math.max(col.offset + delta, 0), math.max((col.total or 0) - (self.root.rowsShown or self.LINEUP_ROWS), 0))
 	self:Refresh()
 end
 
@@ -335,7 +343,7 @@ local function fillColumn(col, names, runner, label, offset, rows)
 	col.offset = math.min(offset, math.max(#names - rows, 0))
 	col.title:SetText((col.titleText or ""):upper() .. "  " .. #names)
 	for i, row in ipairs(col.rows) do
-		local name = names[col.offset + i]
+		local name = i <= rows and names[col.offset + i] or nil
 		if name then
 			row.member = name
 			row.name:SetText(short(name))
@@ -386,19 +394,6 @@ function NightsWindow:Refresh()
 	root.confirmAbsence:SetPoint("RIGHT", root.propose, "LEFT", -8, 0)
 	root.selfBench:SetShown(nc:Me() ~= nil and not (mayRun and night == nil))
 
-	fitLines(root)
-
-	-- the lineup
-	-- locale-key: NIGHT_COL_RAID NIGHT_COL_BENCH NIGHT_COL_ABSENT
-	local lists = nc:Lineup() or { raid = {}, bench = {}, absent = {} }
-	local runner = mayRun and night ~= nil
-	local labels = { raid = L["NIGHT_TO_BENCH"], bench = L["NIGHT_TO_RAID"], absent = L["NIGHT_TO_RAID"] }
-	for _, state in ipairs(self.STATES) do
-		local col = root.cols[state]
-		col.titleText = L["NIGHT_COL_" .. state:upper()]
-		fillColumn(col, lists[state], runner, labels[state], col.offset, self.LINEUP_ROWS)
-	end
-
 	-- the attendance: only who may see it
 	local att = nc:Attendance()
 	if att then
@@ -409,6 +404,18 @@ function NightsWindow:Refresh()
 	else
 		root.attTitle:Hide()
 		if root.table then root.table:Hide() end
+	end
+	self:Layout()   -- with the attendance the lineup has fewer rows in a low window
+
+	-- the lineup
+	-- locale-key: NIGHT_COL_RAID NIGHT_COL_BENCH NIGHT_COL_ABSENT
+	local lists = nc:Lineup() or { raid = {}, bench = {}, absent = {} }
+	local runner = mayRun and night ~= nil
+	local labels = { raid = L["NIGHT_TO_BENCH"], bench = L["NIGHT_TO_RAID"], absent = L["NIGHT_TO_RAID"] }
+	for _, state in ipairs(self.STATES) do
+		local col = root.cols[state]
+		col.titleText = L["NIGHT_COL_" .. state:upper()]
+		fillColumn(col, lists[state], runner, labels[state], col.offset, root.rowsShown)
 	end
 end
 

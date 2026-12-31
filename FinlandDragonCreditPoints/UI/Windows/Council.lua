@@ -145,17 +145,21 @@ function CouncilWindow:BuildTable(root)
 	c.votes:SetPoint("TOPLEFT", c.flags, "BOTTOMLEFT", 0, -8)
 	c.votes:SetWidth(self.CARD_W - 40)
 	c.votes:SetJustifyH("LEFT")
+	for _, fs in ipairs({ c.item, c.proposal, c.flags, c.votes }) do Widgets.LinesTip(c, fs) end
+	c:SetScript("OnSizeChanged", function() CouncilWindow:FitCard() end)
 
 	c.voteLabel = Theme.NewText(c, "Eyebrow", "accent-text")
 	c.voteLabel:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 20, 64 + self.VOTE_ROWS * 24 + 16)
 	c.voteLabel:SetText(L["COUNCIL_VOTE_LABEL"]:upper())
 	c.voteHint = Theme.NewText(c, "Small", "text-3")
 	c.voteHint:SetPoint("LEFT", c.voteLabel, "RIGHT", 10, 0)
-	c.choices = Widgets.ChoiceList(c, { rows = self.VOTE_ROWS, width = self.CARD_W - 40 })
+	Widgets.LineTip(c, c.voteHint)
+	-- the vote beside the names it is about; the row below is for the shortcuts, the penalty with them
+	c.choices = Widgets.ChoiceList(c, { rows = self.VOTE_ROWS, width = self.CARD_W - 40 - 118 })
 	c.choices:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 20, 60)
 	c.vote = Widgets.Button(c, { text = L["COUNCIL_VOTE_BUTTON"], style = "primary", width = 110, height = 36,
 		onClick = function() CouncilWindow:OnVote() end })
-	c.vote:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -20, 16)
+	c.vote:SetPoint("LEFT", c.choices, "RIGHT", 8, 0)
 	c.modify = Widgets.Button(c, { text = L["ML_MODIFY"], style = "secondary", width = 100, height = 36,
 		onClick = function() CouncilWindow:OnIntervene("modify") end })
 	c.modify:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 20, 16)
@@ -168,6 +172,16 @@ function CouncilWindow:BuildTable(root)
 	c.penalize:Hide()
 end
 
+-- The texts over the vote share the height the card has: in a low window they are cut, and the tooltip has them whole.
+function CouncilWindow:FitCard()
+	local c = self.card
+	if not c or (c:GetHeight() or 0) <= 0 then return end
+	local vote = 64 + self.VOTE_ROWS * 24 + 16 + (c.voteLabel:GetStringHeight() or 0) + 12
+	local room = c:GetHeight() - vote - 16 - (c.eyebrow:GetStringHeight() or 0) - 6 - 6 - 8 - 8
+	c.voteHint:SetWidth(self.CARD_W - 40 - 10 - (c.voteLabel:GetStringWidth() or 0))
+	Widgets.ShareLines({ c.item, c.proposal, c.flags, c.votes }, room)
+end
+
 -- The "Penalize +2" button (M7-5d, App/CheatService.lua): one click arms, the second writes the penalty.
 -- locale-key: ML_PENALIZED
 function CouncilWindow:OnPenalize()
@@ -178,7 +192,7 @@ function CouncilWindow:OnPenalize()
 	local r, code = CheatS:Click(target)
 	if r == "ARMED" then
 		self.card.penalize:SetLabel(CheatS:Label(target))
-		if CheatS:Question(target) then self:SetMessage(CheatS:Question(target)) end
+		self:SetMessage(CheatS:Question(target))
 		return
 	end
 	if not r then return self:SetMessage(L["COUNCIL_REFUSED"]:format(SB().ErrorText(code)), true) end
@@ -357,6 +371,7 @@ local function paintTable(self, board)
 		c.voteHint:SetText("")
 		for _, b in ipairs({ c.vote, c.modify, c.correct }) do enable(b, false) end
 		c.penalize:Hide()
+		self:FitCard()
 		return
 	end
 	local sel = board.selectedItem
@@ -380,6 +395,7 @@ local function paintTable(self, board)
 	Theme.Text(c.flags, #lines > 0 and "warn" or "text-3")
 	if #lines == 0 and sel then c.flags:SetText(L["COUNCIL_FLAGS_NONE"]) end
 	c.votes:SetText(SB().VoteText(board.votes))
+	self:FitCard()
 	local CheatS = ns.CheatService
 	local cheat = CheatS and board.cheat and (board.cheat.amount or 0) > 0 and CheatS:CanPenalize() and board.cheat or nil
 	c.penalize:SetShown(cheat ~= nil)

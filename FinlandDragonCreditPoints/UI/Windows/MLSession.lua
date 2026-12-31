@@ -414,7 +414,7 @@ function MLSession:OnPenalize()
 	local r, code = CS:Click(target)
 	if r == "ARMED" then
 		self.ui.penalize:SetLabel(CS:Label(target))
-		if CS:Question(target) then self:SetMessage(CS:Question(target)) end
+		self:SetMessage(CS:Question(target))
 		return
 	end
 	if not r then return self:SetMessage(SB().ErrorText(code), true) end

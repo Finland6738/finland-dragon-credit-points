@@ -502,6 +502,35 @@ for _, case in ipairs({ { "enUS" }, { "itIT" }, { "enUS", true }, { "itIT", true
 				check("deliver")
 				W.root.sub:Select("council")
 				check("council")
+				-- a vote open on an item with a possible penalty, and more to say than the card has room for
+				local board, me, first = SC.Board, FDCP.GuildRanks.Me(), mlFull("Aurel")
+				SC.Board = function(self, selected)
+					local bd = assert(board(self, selected))
+					bd.selectedItem = bd.selectedItem or { itemID = 19601, quality = 4 }
+					bd.proposal = { winner = first, cost = 1, reasons = { "MS_FIRST", "LOWEST_CREDITS", "HIGHEST_ROLL" }, flags = {} }
+					bd.cheat = { member = first, player = first, cause = "GEAR_SWAP", item = 19601, sid = "S", amount = 2 }
+					bd.flags = { { code = "CHEAT", player = first, cause = "GEAR_SWAP", fightItem = 19601, fight = 226, nowItem = 19603, now = 200, inspect = "MATCH" },
+						{ code = "UPGRADE_IGNORED", player = mlFull("Bryn"), response = "PASS" } }
+					bd.votes = FDCP.SessionBoard.VotesOf({ [me] = first, x = mlFull("Bryn"), y = mlFull("Edda") }, true)
+					return bd
+				end
+				FDCP.CheatService.CanPenalize = function() return true end
+				FDCP.CouncilService.CanVote = function() return true end
+				FDCP.CouncilService.IsMember = function() return true end
+				check("council with a penalty")
+				local card = FDCP.CouncilWindow.card
+				truthy(card.penalize:IsShown() and card.vote:IsShown(), "both buttons are there")
+				for _, fs in ipairs({ card.item, card.proposal, card.flags, card.votes }) do truthy((fs:GetText() or "") ~= "", "every text is there") end
+				eq(card.flags:IsTruncated(), size == "min", "the flags are cut in the low window only")
+				local flags = card.flags:GetText()
+				for _, c in ipairs(card._children) do
+					if c._points[1] and c._points[1][2] == card.flags and c._type == "Frame" then Mock.RunScript(c, "OnEnter") end
+				end
+				if size == "min" then eq(GameTooltip:IsShown() and GameTooltip:GetText(), flags, "the tooltip has them whole") end
+				GameTooltip:Hide()
+				FDCP.CouncilWindow:OnPenalize()
+				check("council with a penalty to confirm")
+				contains(FDCP.CouncilWindow.root.message:GetText(), FDCP.Names.Display(first))
 				report(found)
 			end)
 		end
@@ -585,6 +614,86 @@ local function guildEvening()
 	return night
 end
 
+-- The three pages of the Roster an officer works on, whole: a full raid of forty in one role, some on trial, with requests to
+-- approve and members without a declaration.
+for _, case in ipairs({ { "enUS" }, { "itIT" }, { "enUS", true }, { "itIT", true } }) do
+	local locale, noRealms = case[1], case[2]
+	describe("the Roster pages in " .. locale .. (noRealms and " without realms" or ""), function()
+		local members
+		before_boot(function(M)
+			setup(locale, 0)(M)
+			if noRealms then M.player.realm, M.player.surname = "", "Wintermantle" end
+			members = {}
+			for i, p in ipairs(crowd()) do
+				members[i] = { name = noRealms and p.name or ("Raider" .. string.char(97 + i % 26, 97 + math.floor(i / 26), 109, 109)), rank = 3, class = "HUNTER" }
+			end
+			M.guild.Set({ name = "Keepers", ranks = RANKS, myRank = 0, members = members })
+		end)
+
+		it("have no overlap and nothing outside them, and every row can be read", function()
+			Mock.Advance(20)
+			local MW, RW, RC, found = FDCP.MainWindow, FDCP.RosterWindow, FDCP.RosterController, {}
+			assert(FDCP.SeasonController:Open({ confirmed = true, label = "S 1", instances = { { id = 409, size = 40 } } }))
+			local raid = {}
+			for i, m in ipairs(members) do
+				if i <= 30 then assert(RC:AddMember(m.name, { class = "HUNTER", ms1 = 253 })) end      -- "Beast Mastery"
+				if i % 3 == 0 and i <= 30 then assert(RC:SetStatus(FDCP.Compat.FullName(m.name), "TRIAL")) end
+				if i < 40 then raid[i] = { name = m.name, inGuild = true, class = "HUNTER" } end
+			end
+			Mock.group.Set({ raid = true, members = { raid[37], raid[38], raid[39] } })
+			Mock.Advance(3)
+			assert(RC:AddRaid({}))   -- without a declaration
+			Mock.group.Set({ raid = true, members = raid })
+			Mock.Advance(3)
+			local function visit(size, sub, step)
+				MW:Open("roster")
+				MW.frame:SetSize(SIZES[size][1], SIZES[size][2])
+				RW.root.sub:Select(sub)
+				sized(MW.frame)
+				RW:Refresh()
+				Mock.FinishAnimations()
+				for _, p in ipairs(problems(RW.root, ("%s %s %s%s"):format(locale, size, sub, step or ""))) do found[#found + 1] = p end
+			end
+			local function pool(size, step)
+				visit(size, "pool", step)
+				local card, shown = RW.pool.cards[DPS], RW.pool.rowsShown
+				truthy(shown >= 3, "at least three rows")
+				eq(card.range:GetText(), ("1-%d / 30"):format(shown))
+				for i, r in ipairs(card.rows) do
+					eq(r:IsShown(), i <= shown)
+					if r:IsShown() then
+						truthy(r.name:GetText():len() >= 8, "the name can be read: " .. r.name:GetText())
+						if not r.trial:IsShown() then eq(r.spec:GetText(), "Beast Mastery") else contains(r.spec:GetText(), "Beast") end
+					end
+				end
+				RW:Scroll(DPS, 100)
+				eq(card.range:GetText(), ("%d-30 / 30"):format(31 - shown))
+				truthy(card.rows[shown]:IsShown(), "the last player can be reached")
+				RW:Scroll(DPS, -100)
+			end
+			for _, size in ipairs({ "min", "default" }) do
+				pool(size)
+				visit(size, "night")
+				visit(size, "addon")
+				for i = 1, 39 do truthy(FDCP.AddonPanel.root.rows[i]:IsShown(), "the whole raid is there") end
+			end
+			assert(FDCP.NightController:Open({ instanceID = 409, difficulty = "normal" }))
+			visit("min", "night", " open")
+			for i = 31, 33 do
+				assert(RC:RequestJoin({ member = FDCP.Compat.FullName(members[i].name), faction = RC:Faction(), ms1 = 253 }))
+			end
+			pool("min", " with requests")
+			-- the arrow says what it does
+			local row = RW.pool.cards[DPS].rows[1]
+			Mock.RunScript(row.status, "OnEnter")
+			eq(GameTooltip:GetText(), FDCP.L[row.trial:IsShown() and "ROSTER_MAKE_RAIDER" or "ROSTER_MAKE_TRIAL"])
+			Mock.RunScript(row.status, "OnLeave")
+			eq(#Mock.errors, 0)
+			report(found)
+		end)
+	end)
+end
+
 for _, locale in ipairs({ "enUS", "itIT" }) do
 	describe("the lists of players without realms in " .. locale, function()
 		before_boot(function(M)
@@ -623,7 +732,9 @@ for _, locale in ipairs({ "enUS", "itIT" }) do
 				-- a shortened name is whole in the tooltip
 				for _, r in ipairs(FDCP.RosterWindow.pool.cards[DPS].rows) do
 					Mock.RunScript(r, "OnEnter")
-					eq(GameTooltip:IsShown() and GameTooltip:GetText() or nil, r.name.wholeName)
+					local whole = {}
+					for _, fs in ipairs({ r.name, r.spec }) do whole[#whole + 1] = fs.wholeName end
+					eq(GameTooltip:IsShown() and GameTooltip:GetText() or nil, whole[1] and table.concat(whole, "\n") or nil)
 					Mock.RunScript(r, "OnLeave")
 					falsy(GameTooltip:IsShown())
 				end
@@ -684,6 +795,7 @@ for _, locale in ipairs({ "enUS", "itIT" }) do
 			local text = table.concat(names, ", ")
 			RW.pool.inbox:Show()
 			RW.pool.inbox.undeclared:SetText(text)
+			RW:LayoutPool()
 			truthy(inside(rect(RW.pool.inbox.undeclared), rect(RW.pool.inbox)), "inside the card")
 			eq(tipOf(RW.pool.inbox, RW.pool.inbox.undeclared), text)
 

@@ -16,7 +16,8 @@ if ns.addon then ns.addon.RosterWindow = RosterWindow end   -- also reachable fr
 local Theme, Widgets = ns.Theme, ns.Widgets
 local L = ns.L
 
-RosterWindow.ROW_H, RosterWindow.ROWS, RosterWindow.INBOX_ROWS = 22, 11, 3
+RosterWindow.ROW_H, RosterWindow.ROWS, RosterWindow.INBOX_ROWS = 22, 11, 3   -- ROWS: at most, fewer in a low window
+RosterWindow.CARDS_TOP, RosterWindow.CARD_ROWS_TOP = 64, 78   -- where the pool's cards start, and the rows in them
 RosterWindow.MAX_UNDECLARED = 12   -- names listed under the inbox (the rest is a count)
 RosterWindow.SUBTABS = { "pool", "night", "addon", "readiness" }
 
@@ -127,16 +128,46 @@ local function buildRow(card, i)
 	r.spec = Theme.NewText(r, "Small", "text-3")
 	r.spec:SetPoint("LEFT", r, "LEFT", 118, 0)
 	r.trial = Theme.NewText(r, "Th", "warn")
-	r.trial:SetPoint("LEFT", r, "LEFT", 200, 0)
 	r.trial:SetText(L["ROSTER_TRIAL"]:upper())
-	r.status = Widgets.Button(r, { text = "", style = "ghost", width = 74, height = 20, onClick = function()
+	-- an arrow, up to raider and down to trial, because the words take the room of the spec: the tooltip has them
+	r.status = Widgets.Button(r, { text = "", style = "ghost", width = 28, height = 20, onClick = function()
+		if GameTooltip then GameTooltip:Hide() end   -- the arrow now says the opposite
 		RosterWindow:OnToggleStatus(r.member, r.nextStatus)
 	end })
+	r.status.arrow = r.status:CreateTexture(nil, "OVERLAY")
+	r.status.arrow:SetTexture(ns.Assets.textures.icons.path)
+	r.status.arrow:SetTexCoord(ns.Assets.IconCoords("chevron"))
+	r.status.arrow:SetSize(14, 14)
+	r.status.arrow:SetPoint("CENTER", r.status, "CENTER", 0, 0)
+	r.status:HookScript("OnEnter", function(self)
+		if not GameTooltip then return end
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText(L[r.nextStatus == "ACTIVE" and "ROSTER_MAKE_RAIDER" or "ROSTER_MAKE_TRIAL"])
+		GameTooltip:Show()
+	end)
+	r.status:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
 	r.status:SetPoint("RIGHT", r, "RIGHT", 0, 0)
 	r:EnableMouse(true)
-	Widgets.NameTip(r, { r.name })
+	Widgets.NameTip(r, { r.name, r.spec })
 	r:Hide()
 	return r
+end
+
+-- Places a row's texts: from the right the button and the trial mark, then the name and the spec share what is left. Where
+-- the spec has no room the name takes it all, and the tooltip has the spec.
+local SPEC_X, SPEC_MIN = 118, 34
+local function fitPoolRow(card, row)
+	local right = (card:GetWidth() or 0) - 32
+	if row.status:IsShown() then right = right - row.status:GetWidth() - 8 end
+	if row.trial:IsShown() then
+		right = right - (row.trial:GetStringWidth() or 0)
+		row.trial:ClearAllPoints()
+		row.trial:SetPoint("LEFT", row, "LEFT", right, 0)
+		right = right - 8
+	end
+	Widgets.FitText(row.spec, row.specText or "", right - SPEC_X, SPEC_MIN)
+	local nameEnd = (row.spec:GetText() or "") ~= "" and SPEC_X or right + 6
+	Widgets.FitName(row.name, row.member, nameEnd - 18 - 6, row.alts)
 end
 
 function RosterWindow:BuildPool(pane)
@@ -161,9 +192,12 @@ function RosterWindow:BuildPool(pane)
 	pool.mine:SetPoint("TOPRIGHT", pane, "TOPRIGHT", 0, -36)
 	pool.mine:SetJustifyH("RIGHT")
 	pool.summary = Theme.NewText(pane, "MonoMedium", "text-1")
-	pool.summary:SetPoint("TOPLEFT", pool.eyebrow, "BOTTOMLEFT", 0, -6)
+	pool.summary:SetPoint("TOPLEFT", pane, "TOPLEFT", 0, -36)   -- under the buttons, which take the whole line above
 	pool.message = Theme.NewText(pane, "Small", "text-2")
 	pool.message:SetPoint("LEFT", pool.summary, "RIGHT", 16, 0)
+	Widgets.LineTip(pane, pool.message)
+	Widgets.LineTip(pane, pool.mine)
+	pool.mine:SetJustifyH("RIGHT")
 	pool.empty = Theme.NewText(pane, "Body", "text-3")
 	pool.empty:SetPoint("TOPLEFT", pool.summary, "BOTTOMLEFT", 0, -16)
 
@@ -182,11 +216,14 @@ function RosterWindow:BuildPool(pane)
 		card.bar:SetPoint("TOPRIGHT", card, "TOPRIGHT", -16, -42)
 		card.free = Theme.NewText(card, "Small", "text-3")
 		card.free:SetPoint("TOPLEFT", card, "TOPLEFT", 16, -54)
+		card.range = Theme.NewText(card, "MonoSmall", "text-3")   -- "1-5 / 12", when the card has more than it shows
+		card.range:SetPoint("TOPRIGHT", card, "TOPRIGHT", -16, -54)
 		card.rows, card.offset = {}, 0
 		for ri = 1, RosterWindow.ROWS do
 			local r = buildRow(card, ri)
-			r:SetPoint("TOPLEFT", card, "TOPLEFT", 16, -78 - (ri - 1) * RosterWindow.ROW_H)
-			r:SetPoint("TOPRIGHT", card, "TOPRIGHT", -16, -78 - (ri - 1) * RosterWindow.ROW_H)
+			local y = -RosterWindow.CARD_ROWS_TOP - (ri - 1) * RosterWindow.ROW_H
+			r:SetPoint("TOPLEFT", card, "TOPLEFT", 16, y)
+			r:SetPoint("TOPRIGHT", card, "TOPRIGHT", -16, y)
 			card.rows[ri] = r
 		end
 		pool.cards[role] = card
@@ -212,29 +249,53 @@ function RosterWindow:BuildPool(pane)
 			RosterWindow:OnDecide(r.id, true)
 		end })
 		r.approve:SetPoint("RIGHT", r.reject, "LEFT", -8, 0)
+		r.text:SetPoint("RIGHT", r.approve, "LEFT", -8, 0)
+		Widgets.LineTip(r, r.text)
 		r:Hide()
 		pool.inbox.rows[i] = r
 	end
 	pool.inbox.undeclared = Theme.NewText(pool.inbox, "Small", "text-3")
-	pool.inbox.undeclared:SetPoint("TOPLEFT", pool.inbox, "TOPLEFT", 16, -126)
-	pool.inbox.undeclared:SetPoint("TOPRIGHT", pool.inbox, "TOPRIGHT", -16, -126)
 	Widgets.LineTip(pool.inbox, pool.inbox.undeclared)
 	pool.inbox:Hide()
-	pane:SetScript("OnSizeChanged", function() RosterWindow:LayoutPool() end)
+	pane:SetScript("OnSizeChanged", function()
+		local rows = pool.rowsShown
+		RosterWindow:LayoutPool()
+		if pool.rowsShown ~= rows then RosterWindow:RefreshPool() end
+	end)
 	self:LayoutPool()
+end
+
+-- The line under the header: the summary, the message and the player's own request share the width.
+local function fitPoolLine(pool, width)
+	local free = width - (pool.summary:GetStringWidth() or 0) - 16
+	pool.mine:SetWidth(math.min((pool.mine:GetUnboundedStringWidth() or 0) + 1, math.max(math.floor(free / 2), 1)))
+	pool.message:SetWidth(math.max(free - pool.mine:GetWidth() - 16, 1))
 end
 
 function RosterWindow:LayoutPool()
 	local pool = self.pool
 	if not pool then return end
 	local width = (pool.pane:GetWidth() or 0) > 100 and pool.pane:GetWidth() or 920
+	local height = (pool.pane:GetHeight() or 0) > 100 and pool.pane:GetHeight() or 560
+	-- the inbox is as high as what it shows, at the bottom of the cards; the cards take the rest, in whole rows
+	local inbox, lines = pool.inbox, 0
+	for _, r in ipairs(inbox.rows) do if r:IsShown() then lines = lines + 1 end end
+	local under = 34 + lines * 30 + 2
+	inbox.undeclared:ClearAllPoints()
+	inbox.undeclared:SetPoint("TOPLEFT", inbox, "TOPLEFT", 16, -under)
+	inbox.undeclared:SetPoint("TOPRIGHT", inbox, "TOPRIGHT", -16, -under)
+	inbox:SetHeight(under + ((inbox.undeclared:GetText() or "") ~= "" and 22 or 4))
+	local room = height - self.CARDS_TOP - (inbox:IsShown() and inbox:GetHeight() + 12 or 0) - self.CARD_ROWS_TOP - 10
+	pool.rowsShown = math.min(math.max(math.floor(room / self.ROW_H), 3), self.ROWS)
+	local cardHeight = self.CARD_ROWS_TOP + pool.rowsShown * self.ROW_H + 10
 	local gap = 14
 	local w = math.floor((width - gap * 2) / 3)
 	for i, role in ipairs(RC().ROLES) do
 		local card = pool.cards[role]
-		card:SetWidth(w)
+		card:SetSize(w, cardHeight)
 		card:ClearAllPoints()
-		card:SetPoint("TOPLEFT", pool.pane, "TOPLEFT", (i - 1) * (w + gap), -64)
+		card:SetPoint("TOPLEFT", pool.pane, "TOPLEFT", (i - 1) * (w + gap), -self.CARDS_TOP)
+		for _, row in ipairs(card.rows) do if row:IsShown() then fitPoolRow(card, row) end end
 	end
 	-- the header's buttons from the right, only the shown ones
 	local x = 0
@@ -245,16 +306,17 @@ function RosterWindow:LayoutPool()
 			x = x + b:GetWidth() + 8
 		end
 	end
-	pool.inbox:ClearAllPoints()
-	pool.inbox:SetPoint("TOPLEFT", pool.pane, "TOPLEFT", 0, -64 - 330 - 12)
-	pool.inbox:SetPoint("TOPRIGHT", pool.pane, "TOPRIGHT", 0, -64 - 330 - 12)
+	inbox:ClearAllPoints()
+	inbox:SetPoint("TOPLEFT", pool.pane, "TOPLEFT", 0, -self.CARDS_TOP - cardHeight - 12)
+	inbox:SetPoint("TOPRIGHT", pool.pane, "TOPRIGHT", 0, -self.CARDS_TOP - cardHeight - 12)
+	fitPoolLine(pool, width)
 end
 
 function RosterWindow:Scroll(role, delta)
 	local card = self.pool and self.pool.cards[role]
 	if not card then return end
 	local total = card.total or 0
-	card.offset = math.min(math.max(card.offset + delta, 0), math.max(total - self.ROWS, 0))
+	card.offset = math.min(math.max(card.offset + delta, 0), math.max(total - (self.pool.rowsShown or self.ROWS), 0))
 	self:RefreshPool()
 end
 
@@ -364,39 +426,50 @@ function RosterWindow:RefreshPool()
 		pool.empty:SetText(L[key])
 		for _, card in pairs(pool.cards) do card:Hide() end
 		pool.inbox:Hide()
+		self:LayoutPool()
 		return
 	end
 	pool.empty:SetText(data.total == 0 and L["ROSTER_EMPTY"] or "")
 	pool.summary:SetText(L["ROSTER_SUMMARY"]:format(data.total, data.trial, #data.undeclared))
+	self:RefreshInbox(officer, data)
+	self:LayoutPool()   -- how high the inbox is says how many rows the cards have
+	local shown = pool.rowsShown
 	for _, role in ipairs(RC().ROLES) do
 		local card, r = pool.cards[role], data.roles[role]
 		card:Show()
 		card.total = r.count
-		card.offset = math.min(card.offset, math.max(r.count - self.ROWS, 0))
+		card.offset = math.min(card.offset, math.max(r.count - shown, 0))
 		card.count:SetText(("%d/%d"):format(r.count, r.target))
 		card.bar:SetFraction(r.target > 0 and r.count / r.target or (r.count > 0 and 1 or 0))
 		card.free:SetText(r.free > 0 and L["ROSTER_FREE_SLOTS"]:format(r.free) or "")
+		card.range:SetText(r.count > shown and ("%d-%d / %d"):format(card.offset + 1, card.offset + shown, r.count) or "")
 		for i, row in ipairs(card.rows) do
-			local m = r.list[card.offset + i]
+			local m = i <= shown and r.list[card.offset + i] or nil
 			if m then
 				row.member = m.member
 				Widgets.PaintClassMark(row.square, self.ClassColor(m.class))
-				local alts = m.altCount > 0 and L["ROSTER_ALTS"]:format(m.altCount) or ""
-				row.name:SetText(short(m.member) .. alts)
-				Widgets.FitName(row.name, m.member, 118 - 18 - 6, alts)   -- up to the spec
+				row.alts = m.altCount > 0 and L["ROSTER_ALTS"]:format(m.altCount) or ""
+				row.name:SetText(short(m.member) .. row.alts)
 				if Theme.IsDark() then Theme.Text(row.name, "text-1") end
-				row.spec:SetText(specText(m))
+				row.specText = specText(m)
 				row.trial:SetShown(m.status == "TRIAL")
 				row.nextStatus = m.status == "TRIAL" and "ACTIVE" or "TRIAL"
-				row.status:SetLabel(L[m.status == "TRIAL" and "ROSTER_MAKE_RAIDER" or "ROSTER_MAKE_TRIAL"])
+				-- the chevron points right in the sheet
+				ns.Motion.Rotate(row.status.arrow, m.status == "TRIAL" and math.pi / 2 or -math.pi / 2, 0)
+				Theme.Tint(row.status.arrow, m.status == "TRIAL" and "ok" or "text-3")
 				row.status:SetShown(officer)
+				fitPoolRow(card, row)
 				row:Show()
 			else
 				row:Hide()
 			end
 		end
 	end
-	-- the inbox: officers only
+end
+
+-- The requests of the players and the members without a declaration: officers only.
+function RosterWindow:RefreshInbox(officer, data)
+	local pool = self.pool
 	if officer then
 		local pending = RC():Pending() or {}
 		pool.inbox:Show()

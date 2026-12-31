@@ -11,7 +11,7 @@ if ns.addon then ns.addon.AddonPanel = AddonPanel end   -- also reachable from t
 local Theme, Widgets = ns.Theme, ns.Widgets
 local L = ns.L
 
-AddonPanel.COLUMNS, AddonPanel.PER_COLUMN, AddonPanel.ROW_H = 2, 20, 22
+AddonPanel.ROWS, AddonPanel.MIN_COLUMNS, AddonPanel.ROW_H, AddonPanel.TOP = 40, 2, 21, 100
 local TONES = { ACTIVE = "ok", OUTDATED = "warn", INCOMPATIBLE = "err", MISSING = "err", WAITING = "text-3" }
 local TOKENS = { ACTIVE = "ok", OUTDATED = "warn", INCOMPATIBLE = "err", MISSING = "err", WAITING = "text-3" }
 AddonPanel.TONES = TONES
@@ -62,9 +62,10 @@ function AddonPanel:Build(page, titleBar)
 	root.summary = Theme.NewText(root, "MonoMedium", "text-1")
 	root.summary:SetPoint("TOPLEFT", root.eyebrow, "BOTTOMLEFT", 0, -6)
 	root.counts = Theme.NewText(root, "Small", "text-3")
-	root.counts:SetPoint("LEFT", root.summary, "RIGHT", 12, 0)
+	root.counts:SetPoint("TOPLEFT", root.summary, "BOTTOMLEFT", 0, -6)   -- below the buttons, which take the line above
 	root.message = Theme.NewText(root, "Small", "text-2")
-	root.message:SetPoint("TOPLEFT", root.summary, "BOTTOMLEFT", 0, -6)
+	root.message:SetPoint("TOPLEFT", root.counts, "BOTTOMLEFT", 0, -4)
+	Widgets.LineTip(root, root.message)
 	root.empty = Theme.NewText(root, "Body", "text-3")
 	root.empty:SetPoint("TOPLEFT", root.message, "BOTTOMLEFT", 0, -16)
 
@@ -78,11 +79,10 @@ function AddonPanel:Build(page, titleBar)
 	root.notifyOutdated:SetPoint("RIGHT", root.notify, "LEFT", -8, 0)
 	root.ask:SetPoint("RIGHT", root.notifyOutdated, "LEFT", -8, 0)
 
-	-- rows: two columns of PER_COLUMN, from the top of the list down
+	-- rows: a whole raid, in columns from the top of the list down
 	root.rows = {}
-	local colW = 0
 	root:SetScript("OnSizeChanged", function() AddonPanel:Layout() end)
-	for i = 1, self.COLUMNS * self.PER_COLUMN do
+	for i = 1, self.ROWS do
 		local r = CreateFrame("Frame", nil, root)
 		r:SetHeight(self.ROW_H)
 		r.name = Theme.NewText(r, "BodyMedium", "text-1")
@@ -92,7 +92,7 @@ function AddonPanel:Build(page, titleBar)
 		r.version = Theme.NewText(r, "MonoSmall", "text-3")
 		r.version:SetPoint("RIGHT", r, "RIGHT", -4, 0)
 		r:EnableMouse(true)
-		Widgets.NameTip(r, { r.name })
+		Widgets.NameTip(r, { r.name, r.state })
 		r:Hide()
 		root.rows[i] = r
 	end
@@ -100,17 +100,30 @@ function AddonPanel:Build(page, titleBar)
 	return root
 end
 
+-- The state of a row, up to its version.
+local function fitState(r)
+	local version = r.version:GetStringWidth() or 0
+	Widgets.FitText(r.state, r.stateText or "", (r:GetWidth() or 0) - 150 - 4 - (version > 0 and version + 8 or 0))
+end
+
+-- As many rows in a column as the page has room for, and as many columns as a whole raid then needs: three in a low window.
 function AddonPanel:Layout()
 	local root = self.root
 	if not root then return end
 	local width = (root:GetWidth() or 0) > 100 and root:GetWidth() or 900
-	local colW = math.floor((width - 16) / self.COLUMNS)
+	local height = (root:GetHeight() or 0) > 100 and root:GetHeight() or 560
+	root.message:SetWidth(width)
+	local perColumn = math.max(math.floor((height - self.TOP) / self.ROW_H), 1)
+	local columns = math.max(math.ceil(self.ROWS / perColumn), self.MIN_COLUMNS)
+	perColumn = math.ceil(self.ROWS / columns)
+	local colW = math.floor((width - 16 * (columns - 1)) / columns)
 	for i, r in ipairs(root.rows) do
-		local col = math.floor((i - 1) / self.PER_COLUMN)
-		local row = (i - 1) % self.PER_COLUMN
+		local col = math.floor((i - 1) / perColumn)
+		local row = (i - 1) % perColumn
 		r:SetWidth(colW)
 		r:ClearAllPoints()
-		r:SetPoint("TOPLEFT", root, "TOPLEFT", col * (colW + 16), -110 - row * self.ROW_H)
+		r:SetPoint("TOPLEFT", root, "TOPLEFT", col * (colW + 16), -self.TOP - row * self.ROW_H)
+		fitState(r)
 	end
 end
 
@@ -150,9 +163,10 @@ function AddonPanel:Refresh()
 		if data then
 			r.name:SetText(ns.Notice.ShortName(data.name))
 			Widgets.FitName(r.name, data.name, 150 - 4 - 6)   -- up to the state
-			r.state:SetText(data.label)
+			r.stateText = data.label
 			Theme.Text(r.state, TOKENS[data.state] or "text-3")
 			r.version:SetText(data.av and L["ADDON_PANEL_VERSION"]:format(tostring(data.av)) or "")
+			fitState(r)
 			r:Show()
 		else
 			r:Hide()

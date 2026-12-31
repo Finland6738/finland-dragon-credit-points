@@ -15,6 +15,11 @@ All notable changes to this project are documented here. The format follows [Kee
 - The council's list of names in the rules also works with names typed without a realm, or as `Aurel Bell` on WoW Forever. Before, such a name matched nobody.
 - In the detail of a night (**History**) a long list of raiders no longer runs over the list of what dropped. Not seen in the game.
 - Long lists of names no longer run over the buttons in the confirmation of "Add the raid group" and on the page of the night, and a cut line of the audit shows whole in its tooltip. Not seen in the game.
+- The **Roster** pages and the **Council** page no longer have texts and buttons one over the other, or rows below the edge of the window, in English and Italian, at the smallest and the normal size. Not seen in the game.
+  - **Pool**: the button that puts a player on trial, or makes them a raider, is a small arrow; its words show with the mouse on it. The spec stays readable beside it. A role with more players than its card shows says which ones you see (`1-7 / 12`), and the box of the requests is only as high as what it holds.
+  - **Addon**: a full raid takes three columns, so nobody is below the edge.
+  - **Night**: in a low window the lineup shows fewer rows, and the mouse wheel reaches the others.
+  - **Council**: **Vote** is beside the list of names and **Penalize** has its own place. In a low window the long texts of the item are cut, and the tooltip has them whole. The question that confirms a penalty is in the message line, also in the master looter's window.
 
 ### Changed
 

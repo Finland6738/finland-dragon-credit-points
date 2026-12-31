@@ -33,7 +33,7 @@ Your declaration is fixed for the season once approved: to change it later, ask 
 
 Anyone with the permission *manage the roster* (officers by default) also sees:
 
-- **Make Trial / Make Raider** on every row: changes the member's status. The change is written in the ledger and logged like every other.
+- The small arrow on every row (**Make Raider** up, **Make Trial** down; the words show with the mouse on it): changes the member's status. The change is written in the ledger and logged like every other.
 - **Requests to approve**: the declarations to join the pool and the alt links that players ask for. **Approve** writes the member (with the late-joiner credits of the guild's rules) or the alt link; **Reject** drops the request. The player sees the decision, and the request leaves the other officers' lists too.
 - **Add a player**: a list of the raid group's and the guild's characters who are not in the pool (the raid first, with the class read from the game). Pick one, fill MS1 (and MS2, OS, days, note if you know them), press **Add to the roster** and confirm: the window shows the credits the player starts with (the guild's late-joiner rule).
 - **Add the raid group**: adds in one go every guild member of your raid who is not in the pool yet, after a confirmation that lists them. They join **without a declaration** (only the class), with the late-joiner credits; each of them then sends **Declare your specs** from their own window, and you approve it. Players from outside the guild are never added.

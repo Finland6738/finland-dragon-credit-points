@@ -287,9 +287,7 @@ end
 
 -- A one-line text that may be cut ("..."): while the mouse is on `owner` and the text is cut, the tooltip shows all of it.
 -- `wrap`: a long line, which the tooltip writes on several.
-function Widgets.TruncatedTip(owner, fs, wrap)
-	fs:SetWordWrap(false)
-	if fs.SetMaxLines then fs:SetMaxLines(1) end
+local function cutTip(owner, fs, wrap)
 	local function cut()
 		if fs.IsTruncated then return fs:IsTruncated() end
 		return (fs:GetStringWidth() or 0) > (fs:GetWidth() or 0) + 0.5
@@ -306,6 +304,11 @@ function Widgets.TruncatedTip(owner, fs, wrap)
 		self.tipShown = nil
 	end)
 end
+function Widgets.TruncatedTip(owner, fs, wrap)
+	fs:SetWordWrap(false)
+	if fs.SetMaxLines then fs:SetMaxLines(1) end
+	cutTip(owner, fs, wrap)
+end
 
 -- A text of one line over a page: cut at its width, whole in the tooltip.
 function Widgets.LineTip(parent, fs)
@@ -315,6 +318,38 @@ function Widgets.LineTip(parent, fs)
 	hit:EnableMouse(true)
 	Widgets.TruncatedTip(hit, fs, true)
 	return hit
+end
+
+-- A text of several lines that ShareLines may cut: whole in the tooltip.
+function Widgets.LinesTip(parent, fs)
+	local hit = CreateFrame("Frame", nil, parent)
+	hit:SetAllPoints(fs)
+	hit:EnableMouse(true)
+	cutTip(hit, fs, true)
+	return hit
+end
+
+-- Shares `room` points of height among texts one under the other: every text gets a line, then the first of the list gets all
+-- its lines, then the next one, as long as there is room. The caller counts the gaps between them.
+function Widgets.ShareLines(texts, room)
+	local lines, heights, wanted = {}, {}, {}
+	for i, fs in ipairs(texts) do
+		fs:SetMaxLines(0)
+		lines[i], wanted[i], heights[i] = 0, 0, 0
+		if (fs:GetText() or "") ~= "" then
+			wanted[i] = math.max(fs:GetNumLines() or 1, 1)
+			heights[i] = (fs:GetStringHeight() or 0) / wanted[i]
+			lines[i] = 1
+			room = room - heights[i]
+		end
+	end
+	for i, fs in ipairs(texts) do
+		while lines[i] < wanted[i] and heights[i] <= room do
+			lines[i] = lines[i] + 1
+			room = room - heights[i]
+		end
+		if lines[i] < wanted[i] then fs:SetMaxLines(lines[i]) end
+	end
 end
 
 -- --- Names in little room ----------------------------------------------------------------------------------------------
@@ -364,7 +399,22 @@ function Widgets.FitName(fs, name, room, after)
 	return true
 end
 
--- While the mouse is on `owner`, the tooltip shows the whole names FitName had to shorten in `texts`.
+-- Writes `text` in `fs`, cut at `room` points, or leaves it out where less than `min` points are free. NameTip has it whole.
+function Widgets.FitText(fs, text, room, min)
+	fs.wholeName = nil
+	local function width() return fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or fs:GetStringWidth() or 0 end
+	fs:SetText(text)
+	if text == "" or width() <= room then return end
+	fs.wholeName = text
+	local list = chars(text)
+	for n = room >= (min or 0) and #list - 1 or 0, 1, -1 do
+		fs:SetText(cutAt(list, n))
+		if width() <= room then return end
+	end
+	fs:SetText("")
+end
+
+-- While the mouse is on `owner`, the tooltip shows the whole texts FitName and FitText had to shorten in `texts`.
 function Widgets.NameTip(owner, texts)
 	owner:HookScript("OnEnter", function(self)
 		local lines = {}

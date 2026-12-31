@@ -33,7 +33,7 @@ Una volta approvata, la dichiarazione resta fissa per la season: per cambiarla p
 
 Chi ha il permesso *gestire il roster* (gli officer, di default) vede anche:
 
-- **Metti in prova / Rendi raider** su ogni riga: cambia lo stato del membro. Il cambio è scritto nel registro e annotato come ogni altro.
+- La freccina su ogni riga (**Rendi raider** in su, **Metti in prova** in giù; il testo appare passando il mouse): cambia lo stato del membro. Il cambio è scritto nel registro e annotato come ogni altro.
 - **Richieste da approvare**: le dichiarazioni per entrare nel pool e i collegamenti di alt che i giocatori chiedono. **Approva** scrive il membro (con i crediti da nuovo arrivato delle regole della gilda) o il collegamento; **Rifiuta** scarta la richiesta. Il giocatore vede la decisione e la richiesta sparisce anche dalle liste degli altri officer.
 - **Aggiungi giocatore**: una lista dei personaggi del gruppo raid e della gilda che non sono nel pool (prima il raid, con la classe letta dal gioco). Scegline uno, compila MS1 (e MS2, OS, giorni, nota se li conosci), premi **Aggiungi al roster** e conferma: la finestra mostra i crediti con cui parte il giocatore (la regola dei ritardatari della gilda).
 - **Aggiungi il raid**: aggiunge in un colpo ogni membro di gilda del tuo raid che non è ancora nel pool, dopo una conferma che li elenca. Entrano **senza dichiarazione** (solo la classe), con i crediti da nuovo arrivato; poi ognuno manda **Dichiara le spec** dalla propria finestra e tu la approvi. I giocatori fuori dalla gilda non vengono mai aggiunti.
