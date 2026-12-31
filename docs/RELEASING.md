@@ -2,7 +2,7 @@
 
 > Adapted from Azeroth Accord (`docs/RELEASING.md`), same owner, GPL-3.0.
 
-**The tags `v1.0.1` to `v1.0.5` exist**, each with its GitHub Release, built and published by the workflow below. A development session creates a tag only when the owner asks for that release. The in-game checks of [M7-8](roadmap/M7-release.md) are still open. No workflow runs the tests: they run on the computer, through `tools/ship_step.py`.
+**The tags `v1.0.1` to `v1.0.5` exist**, each with its GitHub Release, built and published by the workflow below. A development session creates a tag only when the owner asks for that release. The in-game checks of [M7-8](roadmap/M7-release.md) are still open. No workflow runs the tests: they run on the computer, and the full suite only when the owner says yes ([ADR 0001](adr/0001-git-flow-and-automated-shipping.md)).
 
 How a version of Finland Dragon Credit Points is built and published. The workflow is [release.yml](../.github/workflows/release.yml); what the package contains is set by [.pkgmeta](../.pkgmeta). Only the repository owner tags and adds secrets.
 
@@ -29,7 +29,7 @@ python -I -X utf8 tools/check_package.py --list
 
 ## Releasing a version
 
-1. Everything merged on `main`, the tests green on the computer (no workflow runs them), the in-game checklists passed and their results reported.
+1. Everything merged on `main`, the owner asked whether to run the full suite first (no workflow runs it) and, if they said yes, the suite green on the computer, the in-game checklists passed and their results reported.
 2. In a normal pull request: promote the changelog with `python -I -X utf8 tools/release_notes.py --promote 1.0.0` (*Unreleased* becomes `## [1.0.0] - <date>`, a new empty *Unreleased* goes on top) and update the status of both READMEs and the wiki. Preview the notes: `python -I -X utf8 tools/release_notes.py v1.0.0`.
 3. Tag the merge commit and push the tag. **Check your git identity first**: an annotated tag records the tagger's email, and the rule here is the GitHub noreply address ([CLAUDE.md](../CLAUDE.md), Privacy).
 

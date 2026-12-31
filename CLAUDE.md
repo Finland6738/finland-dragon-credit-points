@@ -22,16 +22,17 @@ Finland Dragon Credit Points (FDCP, `/fdcp`) is a WoW: Forever addon (Interface 
 
 ## Git automation (authorized by the owner, [ADR 0001](docs/adr/0001-git-flow-and-automated-shipping.md))
 
-Every session does **one step** and ships it **without asking** (the PC is unattended):
+Every session does **one step** and ships it **without asking** (the PC is unattended), except for one question: whether to run the full test suite (point 5):
 
 1. `git fetch origin`; branch from `origin/main`: `step/m<N>-<k>-<name>` for roadmap steps (`fix/…`, `docs/…`, `chore/…` otherwise). Never commit to `main`.
 2. Take the **next unticked step** of the current milestone in `docs/roadmap/`. Skip a step marked *(owner)* while it waits for the owner's input (for example the spike results) and take the next one; until the owner reports the spike results, later steps build on plan A plus the plan-B fallbacks of `docs/ANALISI.md` §11.
 3. Do the work. In the same branch: tick the step's checkboxes in its milestone file, add an entry to `CHANGELOG.md` ("Unreleased"), update the affected analysis/ADRs (and the ADR index), `README.md` + `README.it.md` when features or status change, and `docs/wiki/` (both languages) for anything a user can see.
-4. Run the checks: `python -I -X utf8 tools/check_docs.py` plus the offline addon tests `python -X utf8 Tests/run_tests.py [filter] [-v]` (needs `lupa==2.8`; run `python -X utf8 tools/fetch_libs.py` once for the libraries; no `-I` locally if `lupa` is a user-site install).
-5. Write the pull request body in a file (what and why; **what was not verified in the real client**) and ship:
-   `python -I -X utf8 tools/ship_step.py --title "M<N>-<k>: <summary>" --body-file <file> --commit "<message>"`
-   It runs the checks, squashes the step into one noreply commit on top of `origin/main`, pushes, opens the PR, waits for the checks of the PR (the Docs rule; **no workflow runs the tests**, they run on this computer) and fast-forwards `main` to that exact commit. When `main` is checked out in another worktree (the owner's main checkout) it only runs `git fetch origin`. If it stops, leave the PR open and report why.
-6. The wiki is published by the `Wiki sync` workflow after the merge; never edit the wiki on GitHub. Until the owner creates the first wiki page by hand, the sync warns that the wiki repository does not exist and passes.
+4. Run the checks: `python -I -X utf8 tools/check_docs.py` plus the test files your change touches, `python -X utf8 Tests/run_tests.py <filter> [-v]` (needs `lupa==2.8`; run `python -X utf8 tools/fetch_libs.py` once for the libraries; no `-I` locally if `lupa` is a user-site install).
+5. **Ask the owner whether to run the full test suite** before shipping: one short question, in Italian. It is their choice every time (owner, 2026-12-31, ADR 0001): never run the whole suite (`Tests/run_tests.py` with no filter) without their yes.
+6. Write the pull request body in a file (what and why; **what was not verified in the real client**; which tests ran and whether the full suite did) and ship:
+   `python -I -X utf8 tools/ship_step.py --title "M<N>-<k>: <summary>" --body-file <file> --commit "<message>" --no-suite`
+   (`--suite` when they said yes). It runs the checks (and the full suite with `--suite`), squashes the step into one noreply commit on top of `origin/main`, pushes, opens the PR, waits for the checks of the PR (the Docs rule; **no workflow runs the tests**, they run on this computer) and fast-forwards `main` to that exact commit. When `main` is checked out in another worktree (the owner's main checkout) it only runs `git fetch origin`. If it stops, leave the PR open and report why.
+7. The wiki is published by the `Wiki sync` workflow after the merge; never edit the wiki on GitHub. Until the owner creates the first wiki page by hand, the sync warns that the wiki repository does not exist and passes.
 
 **Steps that need the real game client.** A session cannot run the game. When a step's result can only be confirmed in game, the PR body **and** the `CHANGELOG.md` entry say explicitly what was **not** verified in game, and the step **still ships** (its "in game" checkboxes stay unticked; the offline ones are ticked).
 
