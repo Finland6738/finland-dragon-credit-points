@@ -297,6 +297,29 @@ describe("names in the settings and the dialogs", function()
 	end)
 end)
 
+describe("the files for the community site without realms", function()
+	fit("tell two players with one first name apart, in the rosters and in the awards", function()
+		assert(FDCP.SeasonController:Open({ confirmed = true, label = "Forever 1", instances = { { id = 409, size = 40 } } }))
+		for _, name in ipairs({ BELL, STONE }) do assert(FDCP.RosterController:AddMember(name, { class = "WARRIOR", ms1 = 73 })) end
+		local L, season = FDCP.NightController:Ledger(), FDCP.NightController:Season().id
+		Mock.encounter.Set({ instance = { name = "Molten Core", type = "raid", difficultyID = 14, difficultyName = "Normal", maxPlayers = 40, instanceID = 409 } })
+		Mock.group.Set({ raid = true, members = { { name = "Aurel Bell", inGuild = true }, { name = "Aurel Stone", inGuild = true } } })
+		Mock.Advance(3)
+		local night = assert(FDCP.NightController:Open({}))
+		for i, name in ipairs({ BELL, STONE, STONE }) do
+			assert(FDCP.Ledger.Append(L, { author = ME, ts = FDCP.Compat.ServerTime(), season = season, type = "ITEM_AWARDED", payload = { night = night.id,
+				target = "member", member = name, item = 19500 + i, cost = 1, reasons = { "ONLY_CANDIDATE" }, flags = {} } }))
+		end
+		assert(FDCP.NightController:Close())
+		local files = assert(FDCP.SiteExportService:Save()).files
+		local function count(text, needle) local _, n = text:gsub(needle, "") return n end
+		eq(count(files.roster, '"name": "Aurel Bell"'), 1); eq(count(files.roster, '"name": "Aurel Stone"'), 1)
+		eq(count(files.loot, '"name": "Aurel Bell"'), 1); eq(count(files.loot, '"name": "Aurel Stone"'), 1)
+		eq(count(files.loot, '"player": "Aurel Bell"'), 1); eq(count(files.loot, '"player": "Aurel Stone"'), 2)
+		for _, name in ipairs({ "roster", "loot", "progress" }) do falsy(files[name]:find("-Forever", 1, true), name) end
+	end)
+end)
+
 describe("the public API without realms", function()
 	local OUT, OUT2 = "Aurel Bell-Forever", "Aurel Stone-Forever"
 	fit("gives Name Surname-Forever everywhere, and finds a player under every spelling", function()

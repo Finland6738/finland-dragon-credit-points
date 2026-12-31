@@ -29,7 +29,7 @@ Discord and CSV use the **guild's language**: class and role names, the title, t
 
 ## What is in it, and what never is
 
-The table is the Credits tab's: the **playing mains of your faction**, in queue order (the fewest credits first), with the credits spent in each night. A cancelled award does not count, a correction does. Names are written without the realm.
+The table is the Credits tab's: the **playing mains of your faction**, in queue order (the fewest credits first), with the credits spent in each night. A cancelled award does not count, a correction does. Names are written without the realm; on WoW Forever with the surname, `Aurel Bell`.
 
 **Attendance is never exported.** Who was in the raid, who sat on the bench and how often anyone played is for the officers' eyes in the addon only; no export carries it.
 

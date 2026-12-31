@@ -29,7 +29,7 @@ Discord e CSV usano la **lingua della gilda**: nomi di classi e ruoli, titolo, f
 
 ## Cosa c'è dentro, e cosa mai
 
-La tabella è quella della scheda Crediti: i **main in gioco della tua fazione**, in ordine di fila (prima chi ha meno crediti), con i crediti spesi in ogni serata. Un'assegnazione annullata non conta, una correzione sì. I nomi sono scritti senza il reame.
+La tabella è quella della scheda Crediti: i **main in gioco della tua fazione**, in ordine di fila (prima chi ha meno crediti), con i crediti spesi in ogni serata. Un'assegnazione annullata non conta, una correzione sì. I nomi sono scritti senza il reame; su WoW Forever con il cognome, `Aurel Bell`.
 
 **Le presenze non si esportano mai.** Chi era nel raid, chi in panchina e quante volte ha giocato qualcuno è solo per gli occhi degli officer nell'addon; nessuna esportazione lo porta.
 

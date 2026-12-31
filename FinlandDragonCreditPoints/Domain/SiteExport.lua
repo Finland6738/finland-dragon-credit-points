@@ -107,8 +107,9 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- Small helpers
 
--- The first name alone, also without realms: whether the site gets the surname too is open (ADR 0014).
-local function short(name) return (tostring(name or "?"):gsub("%-.*$", "")) end
+-- As a player reads it: the first name with a realm, name and surname without realms (ADR 0014). The site joins its rows
+-- by this text, so two players with one first name need the surname.
+local function short(name) return ns.Names.Display(name) end
 
 local function Ledger() return ns.Ledger end
 

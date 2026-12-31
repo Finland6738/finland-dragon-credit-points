@@ -556,9 +556,8 @@ sempre l'indice). L'adapter chiede il roster all'ingresso nel mondo e di nuovo o
 contiene il giocatore; ogni raffica di eventi del roster produce una sola lettura 1 s dopo. I nomi sono sempre
 `Nome-Reame` con il reame normalizzato (senza spazi, trattini, apostrofi), come gli autori del registro; su un client
 senza reami (WoW Forever) sono `Nome-Cognome-Forever` ([ADR 0014](adr/0014-names-of-players-without-realms.md)). Dove questo
-documento scrive `Nome-Reame` si intende questa forma. A schermo, in chat e nelle esportazioni per Discord, CSV e JSON lì si
-legge `Nome Cognome` (`Domain/Names.lua`), e l'API pubblica dà `Nome Cognome-Forever`; i file per il sito hanno ancora il solo
-nome.
+documento scrive `Nome-Reame` si intende questa forma. A schermo, in chat, nelle esportazioni per Discord, CSV e JSON e nei
+file per il sito lì si legge `Nome Cognome` (`Domain/Names.lua`), e l'API pubblica dà `Nome Cognome-Forever`.
 `App/PermissionService.lua` tiene la storia dei ranghi e la salva per gilda (`guilds[chiave].ranks`): ogni cambio di
 rango con l'ora del server in cui è stato visto, `false` per chi non è più in un roster completo (uscito dalla gilda).
 La storia salvata **non vale come "caricata"** alla sessione dopo: finché questa sessione non ha letto un roster il

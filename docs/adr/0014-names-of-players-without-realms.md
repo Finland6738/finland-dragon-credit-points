@@ -1,7 +1,7 @@
 # 0014. How the names of players are written, shown and given on a client without realms
 
 - Status: Accepted by the owner
-- Date: 2026-12-31 (feat/names-without-realms; shown and given names: feat/show-name-and-surname)
+- Date: 2026-12-31 (feat/names-without-realms; shown and given names: feat/show-name-and-surname; the site's files: feat/site-files-name-and-surname)
 
 ## Context
 
@@ -16,7 +16,7 @@ On a client without realms a player has three forms. With realms nothing changes
 | Where | Form | Example |
 |---|---|---|
 | Saved: the ledger, the saved data, the messages between the addon's users | `Name-Surname-Forever` | `Aurel-Bell-Forever` |
-| Shown: windows, tooltips, chat, notices, the exports for Discord, CSV and JSON | `Name Surname` | `Aurel Bell` |
+| Shown: windows, tooltips, chat, notices, the exports for Discord, CSV and JSON, the files for the community site | `Name Surname` | `Aurel Bell` |
 | Given to other addons by the public API | `Name Surname-Forever` | `Aurel Bell-Forever` |
 
 The owner chose the first two: name and surname when shown, name, surname and realm when saved. The third was read as part of that answer, because Azeroth Accord recognises only that form (below). `Forever` is also the realm in the guild's key.
@@ -43,9 +43,9 @@ The owner chose the first two: name and surname when shown, name, surname and re
 
 `Names.Public`, used only where `App/PublicAPI.lua` gives an answer: the pool, its alts and twins, the credits, the night's raid and bench. The getters still find a player asked for as `Aurel Bell`, `Aurel-Bell`, `Aurel-Bell-Forever`, and now `Aurel Bell-Forever`. No version of the API with the hyphen was ever released, so `API_VERSION` stays 1. The `id` of a night contains its author's saved name; it is an identifier, not a name to read.
 
-### Open: the files for the community site
+### The files for the community site
 
-They still have the first name only, so two players called Aurel are two equal rows there. The site accepts `Aurel Bell`: its own check (`scripts/validate.mjs`) passed on a copy of its content with `Aurel Bell` and `Aurel Stone`, and its page compares names as plain text. Nothing on the site has to change. Advice: give `Name Surname` there too, while no real data is published. The owner decides.
+They have `Name Surname` too, by the owner's choice. The site joins an award to its player by the text of the name, so with the first name alone two players called Aurel were two equal rows, and an award did not say whose it was. Nothing on the site changes: files built by this addon and merged by `tools/site_export.py` into a copy of the site's content passed the site's own check (`scripts/validate.mjs`), and its page compares names as plain text.
 
 ### Other forms considered for the ledger
 

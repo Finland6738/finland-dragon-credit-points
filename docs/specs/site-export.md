@@ -56,7 +56,7 @@ Esempi completi con nomi inventati. Le date sono quelle di una season di prova.
 |---|---|---|
 | `updated` | data dell'esportazione `AAAA-MM-GG` | orologio del client |
 | `players[]` | un elemento per **main** attivo o in prova del pool della season (niente alt, niente inattivi) | `Domain/Roster.lua` (M3-2) |
-| `name` | nome del personaggio **senza reame** | roster di gilda; il reame si toglie sempre allo stesso modo |
+| `name` | nome del personaggio **senza reame**; su WoW Forever nome e cognome, `Aurel Bell` ([ADR 0014](../adr/0014-names-of-players-without-realms.md)) | roster di gilda; il reame si toglie sempre allo stesso modo |
 | `class` | `warrior` `paladin` `hunter` `rogue` `priest` `shaman` `mage` `warlock` `druid` | `classFile` del roster di gilda in minuscolo; una classe fuori da queste nove non si esporta e lo si segnala |
 | `spec` | nome inglese della specializzazione MS1 (`Protection`, `Holy`, `Restoration`…) | spec dichiarata (M3-2), salvata come ID; il nome inglese viene da una tabella fissa `specID → nome` in `Data/`, perché un client italiano restituisce nomi italiani |
 | `role` | `tank`, `healer`, `dps` | dal ruolo della spec MS1 (tabella fissa) |
@@ -110,7 +110,7 @@ Esempi completi con nomi inventati. Le date sono quelle di una season di prova.
 | `date` | `GG/MM` della serata (il sito non mostra l'anno) | data di `NIGHT_OPENED` |
 | `bosses` | `"uccisi/totale"` della serata in quell'istanza (il sito oggi non lo mostra, ma il formato lo prevede) | `ENCOUNTER_KILLED` della serata + numero di boss della tabella fissa |
 | `awards[]` | ogni `ITEM_AWARDED` **valido** della serata, in ordine di assegnazione | registro dopo annullamenti e correzioni (§4) |
-| `player` | nome senza reame del vincitore (il main, anche se ha vinto con un alt) | `ITEM_AWARDED.player` risolto al main |
+| `player` | nome del vincitore, scritto come in `name` (il main, anche se ha vinto con un alt) | `ITEM_AWARDED.player` risolto al main |
 | `item` | nome dell'oggetto; suffisso ` (off-spec)` per il tier off-spec | `C_Item.GetItemInfo(itemID)` al momento dell'esportazione, nella lingua del client (il sito non lo mostra) |
 | `cost` | `0`, `1` o `2` | costo dell'assegnazione dopo le correzioni |
 

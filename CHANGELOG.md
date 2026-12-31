@@ -8,7 +8,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - **On WoW Forever the addon can write credits and sync.** Players there have no realm, so 1.0.5 had no name to write in the ledger. A player is now `Name-Surname-Forever`, for example `Aurel-Bell-Forever` ([ADR 0014](docs/adr/0014-names-of-players-without-realms.md)). With realms names stay as they were. Tried only against the simulated client, not seen in the game.
   - Two players with the same first name are two players, each with their own credits and guild rank.
-  - Windows, tooltips, chat, notices and the exports for Discord, CSV and JSON show name and surname, `Aurel Bell`. In a narrow place the first name is cut, not the surname, and the tooltip has the whole name. The files for the community site still have the first name only.
+  - Windows, tooltips, chat, notices, the exports for Discord, CSV and JSON and the files for the community site have name and surname, `Aurel Bell`. In a narrow place the first name is cut, not the surname, and the tooltip has the whole name.
   - Other addons get `Aurel Bell-Forever` from the public API, the form Azeroth Accord finds in its roster (tried with Accord's real code). With realms the API does not change.
   - Whispers go to `Aurel Bell`. Which spelling the game accepts is not verified.
   - A first name alone is not accepted as a player there. The council's commands and a legendary project's queue take `Aurel Bell` and `Aurel-Bell`; in a queue separate the names with commas.
