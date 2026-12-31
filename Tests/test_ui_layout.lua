@@ -463,6 +463,33 @@ for _, case in ipairs({ { "enUS" }, { "itIT" }, { "enUS", true }, { "itIT", true
 						for _, p in ipairs(problems(W.dlg.frame, where .. " dialog")) do found[#found + 1] = p end
 					end
 				end
+				-- a vote open on an item with a possible penalty, and more to say than the page has room for
+				local realBoard, me, first = SC.Board, FDCP.GuildRanks.Me(), mlFull("Aurel")
+				local CheatS, CouncilS = FDCP.CheatService, FDCP.CouncilService
+				local mayPenalize = CheatS.CanPenalize
+				local function penaltyBoard(actions, amount)
+					CheatS.CanPenalize = function() return true end
+					SC.Board = function(self, selected)
+						local bd = assert(realBoard(self, selected))
+						bd.selectedItem = bd.selectedItem or { itemID = 19601, quality = 4 }
+						bd.actions = actions or bd.actions
+						bd.proposal = { winner = first, cost = 1, reasons = { "MAIN_SPEC_TIER", "HIGHER_ROLL" }, flags = {} }
+						bd.cheat = { member = first, player = first, cause = "GEAR_SWAP", item = 19601, sid = "S", amount = amount or 2 }
+						bd.flags = { { code = "CHEAT", player = first, cause = "GEAR_SWAP", fightItem = 19601, fight = 226, nowItem = 19603, now = 200, inspect = "MATCH" },
+							{ code = "UPGRADE_IGNORED", player = mlFull("Bryn"), response = "PASS" } }
+						bd.votes = FDCP.SessionBoard.VotesOf({ [me] = first, x = mlFull("Bryn"), y = mlFull("Edda") }, true)
+						return bd
+					end
+				end
+				local function plainBoard() SC.Board, CheatS.CanPenalize = realBoard, mayPenalize end
+				-- the tooltip over a text of `card`
+				local function tipOver(card, fs)
+					GameTooltip:Hide()
+					for _, c in ipairs(card._children) do
+						if c._points[1] and c._points[1][2] == fs and c._type == "Frame" then Mock.RunScript(c, "OnEnter") end
+					end
+					return GameTooltip:IsShown() and GameTooltip:GetText() or nil
+				end
 				check("collecting")
 				W.ui.main:Click()
 				check("rolling")
@@ -473,6 +500,36 @@ for _, case in ipairs({ { "enUS" }, { "itIT" }, { "enUS", true }, { "itIT", true
 				check("reroll")
 				b.roll("Aurel", 80); b.roll("Bryn", 20)
 				check("proposal")
+				-- the penalty beside the buttons of a proposal, and of a round
+				local ui, strip = W.ui, W.ui.card.strip
+				for _, amount in ipairs({ 2, 2.5, 10 }) do
+					penaltyBoard(nil, amount)
+					check("proposal with a penalty of " .. amount)
+					for _, id in ipairs({ "main", "modify", "reject", "penalize" }) do truthy(ui[id]:IsShown(), id .. " is there") end
+				end
+				penaltyBoard()
+				check("proposal with a penalty")
+				local rows = ui.card.table:Capacity()
+				truthy(ui.card.table.list:GetHeight() >= W.MIN_ROWS * ui.card.table.rowH, rows .. " whole rows of candidates stay in the table")
+				local main, sub = strip.main:GetText(), strip.sub:GetText()
+				for _, fs in ipairs({ strip.main, strip.sub }) do
+					local tip = tipOver(strip, fs)
+					eq(tip, fs:IsTruncated() and fs:GetText() or nil, "a cut text is whole in the tooltip")
+				end
+				eq(strip.sub:IsTruncated(), size == "min", "the flags are cut in the low window only")
+				truthy(main ~= "" and sub ~= "", "both texts are there")
+				GameTooltip:Hide()
+				W:OnPenalize()
+				check("proposal with a penalty to confirm")
+				contains(ui.message:GetText(), FDCP.Names.Display(first))
+				CheatS.armed = nil
+				W:SetMessage("")
+				penaltyBoard({ closeRound = true, correct = true, pause = true })
+				check("round with a penalty")
+				truthy(ui.correct:IsShown() and ui.penalize:IsShown(), "both buttons are there")
+				plainBoard()
+				W:Refresh()
+				falsy(ui.penalize:IsShown(), "no penalty, no button")
 				-- the candidates' names keep a readable column, and a cut cell shows whole in the row's tooltip
 				local t = W.ui.card.table
 				truthy(t.pos[1].w >= 100, "the candidate column is " .. t.pos[1].w .. " points wide")
@@ -502,31 +559,15 @@ for _, case in ipairs({ { "enUS" }, { "itIT" }, { "enUS", true }, { "itIT", true
 				check("deliver")
 				W.root.sub:Select("council")
 				check("council")
-				-- a vote open on an item with a possible penalty, and more to say than the card has room for
-				local board, me, first = SC.Board, FDCP.GuildRanks.Me(), mlFull("Aurel")
-				SC.Board = function(self, selected)
-					local bd = assert(board(self, selected))
-					bd.selectedItem = bd.selectedItem or { itemID = 19601, quality = 4 }
-					bd.proposal = { winner = first, cost = 1, reasons = { "MS_FIRST", "LOWEST_CREDITS", "HIGHEST_ROLL" }, flags = {} }
-					bd.cheat = { member = first, player = first, cause = "GEAR_SWAP", item = 19601, sid = "S", amount = 2 }
-					bd.flags = { { code = "CHEAT", player = first, cause = "GEAR_SWAP", fightItem = 19601, fight = 226, nowItem = 19603, now = 200, inspect = "MATCH" },
-						{ code = "UPGRADE_IGNORED", player = mlFull("Bryn"), response = "PASS" } }
-					bd.votes = FDCP.SessionBoard.VotesOf({ [me] = first, x = mlFull("Bryn"), y = mlFull("Edda") }, true)
-					return bd
-				end
-				FDCP.CheatService.CanPenalize = function() return true end
-				FDCP.CouncilService.CanVote = function() return true end
-				FDCP.CouncilService.IsMember = function() return true end
+				penaltyBoard()
+				CouncilS.CanVote = function() return true end
+				CouncilS.IsMember = function() return true end
 				check("council with a penalty")
 				local card = FDCP.CouncilWindow.card
 				truthy(card.penalize:IsShown() and card.vote:IsShown(), "both buttons are there")
 				for _, fs in ipairs({ card.item, card.proposal, card.flags, card.votes }) do truthy((fs:GetText() or "") ~= "", "every text is there") end
-				eq(card.flags:IsTruncated(), size == "min", "the flags are cut in the low window only")
-				local flags = card.flags:GetText()
-				for _, c in ipairs(card._children) do
-					if c._points[1] and c._points[1][2] == card.flags and c._type == "Frame" then Mock.RunScript(c, "OnEnter") end
-				end
-				if size == "min" then eq(GameTooltip:IsShown() and GameTooltip:GetText(), flags, "the tooltip has them whole") end
+				if size == "min" then truthy(card.flags:IsTruncated(), "the flags are cut in the low window") end
+				eq(tipOver(card, card.flags), card.flags:IsTruncated() and card.flags:GetText() or nil, "the tooltip has them whole")
 				GameTooltip:Hide()
 				FDCP.CouncilWindow:OnPenalize()
 				check("council with a penalty to confirm")

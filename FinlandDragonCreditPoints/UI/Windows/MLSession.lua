@@ -25,6 +25,7 @@ local L = ns.L
 
 MLSession.ITEM_ROWS, MLSession.ITEM_H, MLSession.LIST_W = 6, 62, 300
 MLSession.STRIP_H = 60   -- the proposal strip's least height (it grows with its text: MLSession:FitStrip)
+MLSession.MIN_ROWS = 2   -- the rows of candidates the strip always leaves to the table
 MLSession.TICK = 1   -- seconds between two redraws of the timer while the tab is on screen
 MLSession.SUBTABS = { "session", "deliver", "council" }   -- Council: UI/Windows/Council.lua (M5-8)
 
@@ -263,6 +264,8 @@ function MLSession:BuildSession(pane)
 	s.status:SetPoint("TOPLEFT", s.title, "BOTTOMLEFT", 0, -4)
 	s.message = Theme.NewText(pane, "Small", "text-2")
 	s.message:SetPoint("LEFT", s.status, "RIGHT", 16, 0)
+	Widgets.LineTip(pane, s.message)   -- MLSession:FitMessage gives its width
+	pane:SetScript("OnSizeChanged", function() MLSession:FitMessage() end)
 
 	s.pause = Widgets.Button(pane, { text = L["ML_PAUSE"], style = "secondary", width = 96, height = 32, onClick = function()
 		MLSession:OnPause()
@@ -375,7 +378,8 @@ function MLSession:BuildSession(pane)
 	card.strip.sub:SetPoint("TOPRIGHT", card.strip.main, "BOTTOMRIGHT", 0, -4)
 	card.strip.sub:SetJustifyH("LEFT")
 	card.strip.sub:SetJustifyV("TOP")
-	card:SetScript("OnSizeChanged", function() MLSession:FitStrip() end)   -- a narrower card wraps the sentence more
+	for _, fs in ipairs({ card.strip.main, card.strip.sub }) do Widgets.LinesTip(card.strip, fs) end
+	card:SetScript("OnSizeChanged", function() MLSession:FitStrip(); MLSession:FitPenalize() end)   -- a narrower card wraps the sentence more
 
 	-- the buttons: the main action at the far right, then Modify, Reject, Correct and Remove
 	s.main = Widgets.Button(card, { text = "", style = "primary", width = 170, height = 36, onClick = function()
@@ -402,7 +406,20 @@ function MLSession:BuildSession(pane)
 	s.penalize = Widgets.Button(card, { text = "", style = "secondary", width = 170, height = 36, onClick = function()
 		MLSession:OnPenalize()
 	end })
-	s.penalize:SetPoint("LEFT", s.remove, "RIGHT", 8, 0)
+	s.penalize:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 16, 16)   -- MLSession:FitPenalize moves it
+end
+
+-- The penalty button stands in the room between the buttons shown at the left and the ones shown at the right: never over
+-- "Confirm and assign".
+function MLSession:FitPenalize()
+	local s = self.ui
+	if not s or not s.penalize:IsShown() or (s.card:GetWidth() or 0) <= 0 then return end
+	local left, right = 16, s.card:GetWidth() - 16
+	for _, b in ipairs({ s.correct, s.remove }) do if b:IsShown() then left = left + b:GetWidth() + 8 end end
+	for _, b in ipairs({ s.main, s.modify, s.reject }) do if b:IsShown() then right = right - b:GetWidth() - 8 end end
+	s.penalize:ClearAllPoints()
+	s.penalize:SetPoint("BOTTOMLEFT", s.card, "BOTTOMLEFT", left, 16)
+	s.penalize:SetWidth(math.max(math.min(right - left, 170), 1))
 end
 
 -- The "Penalize +2" button of a possible roll cheating (M7-5d, App/CheatService.lua).
@@ -510,6 +527,14 @@ function MLSession:SetMessage(text, isError)
 	if not s then return end
 	s.message:SetText(text or "")
 	Theme.Text(s.message, isError and "warn" or "text-2")
+	self:FitMessage()
+end
+
+-- The message has the line that the state leaves free: cut at the window's edge, whole in the tooltip.
+function MLSession:FitMessage()
+	local s = self.ui
+	if not s or (s.pane:GetWidth() or 0) <= 0 then return end
+	s.message:SetWidth(math.max(s.pane:GetWidth() - (s.status:GetStringWidth() or 0) - 16, 1))
 end
 
 local function paintRow(self, r, item)
@@ -605,6 +630,7 @@ local function paintButtons(self, board)
 	local cheat = CS and board.cheat and (board.cheat.amount or 0) > 0 and CS:CanPenalize() and board.cheat or nil
 	s.penalize:SetShown(cheat ~= nil)
 	if cheat then s.penalize:SetLabel(CS:Label(cheat)) end
+	self:FitPenalize()
 	s.pause:SetShown(a.pause == true or a.resume == true)
 	s.pause:SetLabel(L[a.resume and "ML_RESUME" or "ML_PAUSE"])
 	s.finish:SetShown(a.finish == true and board.host)
@@ -658,16 +684,23 @@ end
 
 -- The strip grows with its sentence and the lines under it (a long proposal wraps, above all in Italian or in a narrow
 -- window) and the candidates' table ends above it: the two texts never run into each other or out of the strip.
+-- The table keeps MIN_ROWS rows: what the strip has no room for is cut, the sentence last, and whole in the tooltip.
 function MLSession:FitStrip()
 	local card = self.ui and self.ui.card
 	if not card then return end
 	local strip = card.strip
+	if (card:GetHeight() or 0) > 0 then
+		local tbl = card.table
+		local room = card:GetHeight() - 84 - tbl.headH - 2 - MLSession.MIN_ROWS * tbl.rowH - 6 - 62
+		Widgets.ShareLines({ strip.main, strip.sub }, room - 9 - 4 - 9)
+	end
 	local h = 9 + math.ceil(strip.main:GetStringHeight() or 0)
 	if (strip.sub:GetText() or "") ~= "" then h = h + 4 + math.ceil(strip.sub:GetStringHeight() or 0) end
 	h = math.max(MLSession.STRIP_H, h + 9)
 	strip:SetHeight(h)
 	card.table:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -8, 62 + h + 6)
-	if card.table.Layout then card.table:Layout() end
+	card.table:Layout()
+	card.table:Refresh()   -- fewer rows fit when the strip grew
 end
 
 -- The "to deliver" list: the rows, the selection (kept while its item is still undelivered, else the first row) and
@@ -753,6 +786,7 @@ function MLSession:Refresh()
 		status = status .. " · " .. L[toDeliver == 1 and "ML_TO_DELIVER_ONE" or "ML_TO_DELIVER_N"]:format(toDeliver)
 	end
 	s.status:SetText(status)
+	self:FitMessage()
 	s.empty:SetText(#board.items == 0 and (board.held and L["ML_HINT_HELD"] or L["ML_EMPTY"]) or "")
 	paintItems(self, board)
 	paintDetail(self, board)
