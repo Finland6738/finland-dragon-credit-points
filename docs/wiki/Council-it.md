@@ -12,7 +12,7 @@ La pagina mostra quello che l'addon già sa e manda i tuoi clic alle stesse rego
 
 ## Chi è nel council
 
-Di base, i ranghi di gilda con il permesso *membro del council* (gli officer) che sono **nel raid**. La gilda può scrivere nelle sue regole una **lista esplicita di personaggi**: allora la lista sostituisce il rango. Su WoW Forever scrivi nome e cognome, `Aurel Bell`; in un comando e nella coda di un progetto leggendario usa il trattino, `Aurel-Bell`. Lì il solo nome non viene accettato. La riga in alto nella pagina ti dice se **sei nel council**, se il council è deciso dal rango o dalla lista e come si decide un'assegnazione in questa gilda:
+Di base, i ranghi di gilda con il permesso *membro del council* (gli officer) che sono **nel raid**. La gilda può scrivere nelle sue regole una **lista esplicita di personaggi**: allora la lista sostituisce il rango. Su WoW Forever scrivi nome e cognome, `Aurel Bell` oppure `Aurel-Bell`, anche in un comando e nella coda di un progetto leggendario; nella coda separa i nomi con una virgola. Lì il solo nome non viene accettato. La riga in alto nella pagina ti dice se **sei nel council**, se il council è deciso dal rango o dalla lista e come si decide un'assegnazione in questa gilda:
 
 - **il master looter conferma ogni proposta** (il preset);
 - **l'addon assegna da solo**, salvo che un segnale o un voto lo fermino;

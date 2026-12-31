@@ -18,7 +18,7 @@ HistoryWindow.DETAIL_ROWS = 8
 HistoryWindow.DROP_ROW_H = 26
 
 local function RC() return ns.RosterController end
-local function short(name) return (tostring(name or "?"):gsub("%-.*$", "")) end
+local function short(name) return ns.Names.Display(name) end
 local function num(n)
 	if type(n) ~= "number" then return tostring(n) end
 	return (("%.2f"):format(n):gsub("0+$", ""):gsub("%.$", ""))
@@ -144,7 +144,8 @@ local function dropColumns()
 				fs:SetText(d.voided and (name .. " " .. L["ITEM_DROP_VOIDED"]) or name)
 				if d.voided then Theme.Text(fs, "text-3") else Theme.TextRGB(fs, color[1], color[2], color[3]) end
 			end },
-		{ id = "to", title = L["HISTORY_COL_TO"], flex = 1, text = function(d)
+		{ id = "to", title = L["HISTORY_COL_TO"], flex = 1, member = function(d) return d.target == "member" and d.member or nil end,
+			text = function(d)
 			return d.target == "member" and short(d.member) or L["HISTORY_TARGET_" .. d.target:upper()]
 		end },
 		{ id = "cost", title = L["HISTORY_COL_COST"], width = 64, align = "RIGHT", mono = true, text = function(d) return num(d.cost) end,
@@ -200,6 +201,21 @@ function HistoryWindow:BuildNights(pane)
 	n.bench:SetPoint("TOPLEFT", n.raid, "BOTTOMLEFT", 0, -6)
 	n.bench:SetWidth(360)
 	n.bench:SetJustifyH("LEFT")
+	n.detail:HookScript("OnSizeChanged", function() HistoryWindow.PlaceDrops(n) end)
+	n.namesHit = CreateFrame("Frame", nil, n.detail)
+	n.namesHit:SetPoint("TOPLEFT", n.raid, "TOPLEFT", 0, 0)
+	n.namesHit:SetPoint("BOTTOMRIGHT", n.bench, "BOTTOMRIGHT", 0, 0)
+	n.namesHit:EnableMouse(true)
+	n.namesHit:SetScript("OnEnter", function(self)
+		local cut = {}
+		for _, fs in ipairs({ n.raid, n.bench }) do if fs:IsTruncated() then cut[#cut + 1] = fs:GetText() end end
+		if #cut == 0 or not GameTooltip then return end
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText(cut[1], 1, 1, 1, 1, true)
+		if cut[2] then GameTooltip:AddLine(cut[2], 1, 1, 1, true) end
+		GameTooltip:Show()
+	end)
+	n.namesHit:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
 	n.drops = Widgets.DataTable(n.detail, dropColumns(), {
 		rowHeight = self.DROP_ROW_H, headerHeight = 26, pool = 24,
 		onRowClick = function(d) HistoryWindow.dropId = d.id; HistoryWindow:PaintButtons() end,
@@ -247,6 +263,30 @@ end
 
 ---------------------------------------------------------------------------------------------------------------------
 -- Refresh
+
+-- The list of what dropped starts under the names, however many lines they take. It keeps room for DROPS_MIN rows: a list of
+-- names too long for that is cut, and the tooltip has it whole.
+local DROPS_MIN = 3
+function HistoryWindow.PlaceDrops(n)
+	local width = n.detail:GetWidth() or 0
+	for _, fs in ipairs({ n.bosses, n.raid, n.bench }) do fs:SetWidth(width > 100 and math.min(width - 32, 360) or 360) end
+	n.raid:SetMaxLines(0); n.bench:SetMaxLines(2)
+	local height = n.detail:GetHeight() or 0
+	local others = 14 + 4 + 52 + 28 + DROPS_MIN * HistoryWindow.DROP_ROW_H
+	for _, fs in ipairs({ n.head, n.bosses, n.bench }) do others = others + (fs:GetStringHeight() or 0) + 6 end
+	local line = (n.raid:GetStringHeight() or 0) / math.max(n.raid:GetNumLines() or 1, 1)
+	if height > 0 and line > 0 then
+		local lines = math.max(math.floor((height - others - 6) / line), 2)
+		if n.raid:GetNumLines() > lines then n.raid:SetMaxLines(lines) end
+	end
+	local top = 14
+	for _, fs in ipairs({ n.head, n.bosses, n.raid, n.bench }) do
+		if (fs:GetText() or "") ~= "" then top = top + (fs:GetStringHeight() or 0) + 6 end
+	end
+	n.drops:ClearAllPoints()
+	n.drops:SetPoint("TOPLEFT", n.detail, "TOPLEFT", 12, -math.max(top + 4, 112))
+	n.drops:SetPoint("BOTTOMRIGHT", n.detail, "BOTTOMRIGHT", -12, 52)
+end
 
 local function names(list)
 	local out = {}
@@ -316,6 +356,7 @@ function HistoryWindow:Refresh()
 		n.raid:SetText(""); n.bench:SetText("")
 		n.raid:Hide(); n.bench:Hide()
 	end
+	self.PlaceDrops(n)
 	self.dropList = found.drops
 	local keep
 	for _, d in ipairs(found.drops) do if d.id == self.dropId then keep = d end end

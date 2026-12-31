@@ -127,6 +127,8 @@ function Widgets.DataTable(parent, columns, opts)
 		r:SetScript("OnEnter", function(self) Theme.Fill(self.hover, "surface-2", 1) end)
 		r:SetScript("OnLeave", function(self) Theme.Fill(self.hover, "surface-2", 0) end)
 		r:SetScript("OnClick", function(self) if opts.onRowClick and self.data then opts.onRowClick(self.data, self) end end)
+		Widgets.NameTip(r, r.cells)
+		for ci, c in ipairs(columns) do if c.tip then Widgets.TruncatedTip(r, r.cells[ci], true) end end   -- a cut line is whole in the tooltip
 		if opts.rowSetup then opts.rowSetup(r) end
 		r:Hide()
 		return r
@@ -205,6 +207,10 @@ function Widgets.DataTable(parent, columns, opts)
 					end
 				end
 				if opts.rowUpdate then opts.rowUpdate(r, data) end
+				for ci, c in ipairs(columns) do
+					local fs = r.cells[ci]
+					if c.member then Widgets.FitName(fs, c.member(data), fs:GetWidth() or 0) end
+				end
 				r:Show()
 			else
 				r:Hide()

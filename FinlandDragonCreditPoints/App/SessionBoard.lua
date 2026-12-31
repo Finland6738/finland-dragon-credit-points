@@ -66,7 +66,7 @@ local function L() return ns.L end
 SB.RECEIPT_WAIT = 20   -- seconds after a master loot call before "no loot message seen" is said
 
 -- "Aurel-Realm" -> "Aurel"
-local function short(name) return (tostring(name):gsub("%-.*$", "")) end
+local function short(name) return ns.Names.Display(name) end
 SB.Short = short
 
 local function num(n)

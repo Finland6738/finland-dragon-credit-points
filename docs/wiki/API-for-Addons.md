@@ -37,7 +37,7 @@ Not every client holds the same data:
 
 Each entry of the pool has these fields:
 
-- `name`: `"Name-Realm"`, or `"Name-Surname-Forever"` on WoW Forever, which has no realms;
+- `name`: `"Name-Realm"`, or `"Name Surname-Forever"` (with a space) on WoW Forever, which has no realms. There `GetMember` and `GetCredits` also take `"Name Surname"` and `"Name-Surname"`; a first name alone gives nil;
 - `faction`, `class` and `role`;
 - `ms1`, `ms2` and `os`: game spec ids. MS1 is the main spec and MS2 the off-spec used for loot. OS is the spec the player would like to play;
 - `status`: `"ACTIVE"`, `"TRIAL"` or `"INACTIVE"`;
@@ -63,7 +63,8 @@ Each entry of the pool has these fields:
 local api = FinlandDragonCreditPointsAPI
 if api and api.API_VERSION == 1 then
   api.RegisterCallback("CREDITS_CHANGED", function(event)
-    local mine = api.GetCredits(UnitName("player"))
+    local name, second = UnitFullName("player")   -- the realm, or the surname on WoW Forever
+    local mine = api.GetCredits(second and (name .. "-" .. second) or name)
     -- mine is nil when this client does not know your credits yet
   end)
 end

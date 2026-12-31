@@ -17,7 +17,7 @@ NightsWindow.LINEUP_ROWS, NightsWindow.ROW_H = 7, 24
 NightsWindow.STATES = { "raid", "bench", "absent" }
 
 local function NC() return ns.NightController end
-local function short(name) return (tostring(name):gsub("%-.*$", "")) end
+local function short(name) return ns.Names.Display(name) end
 
 -- The message of a refused action.
 -- locale-key: NIGHT_ERR_NOT_READY NIGHT_ERR_NO_SEASON NIGHT_ERR_PENDING NIGHT_ERR_NOT_IN_GUILD NIGHT_ERR_RANK_TOO_LOW
@@ -64,6 +64,12 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- Build
 
+-- The name of a lineup row, in the room its button leaves.
+local function fitRow(col, row)
+	local button = row.act:IsShown() and (row.act:GetWidth() or 0) + 8 or 0
+	Widgets.FitName(row.name, row.member, (col:GetWidth() or 0) - 32 - button)
+end
+
 local function lineupRow(col)
 	local r = CreateFrame("Frame", nil, col)
 	r:SetHeight(NightsWindow.ROW_H)
@@ -71,6 +77,8 @@ local function lineupRow(col)
 	r.name:SetPoint("LEFT", r, "LEFT", 0, 0)
 	r.act = Widgets.Button(r, { text = "", style = "ghost", width = 84, height = 20 })
 	r.act:SetPoint("RIGHT", r, "RIGHT", 0, 0)
+	r:EnableMouse(true)
+	Widgets.NameTip(r, { r.name })
 	r:Hide()
 	return r
 end
@@ -90,6 +98,8 @@ function NightsWindow:Build(pane)
 	root.message:SetPoint("TOPLEFT", root.status, "BOTTOMLEFT", 0, -6)
 	root.absence = Theme.NewText(root, "Small", "warn")
 	root.absence:SetPoint("TOPLEFT", root.message, "BOTTOMLEFT", 0, -4)
+	Widgets.LineTip(root, root.message)
+	Widgets.LineTip(root, root.absence)
 
 	-- the choice of the night to open (while none is open): the pack's instance and the difficulty
 	root.pick = CreateFrame("Frame", nil, root)
@@ -146,6 +156,17 @@ function NightsWindow:Build(pane)
 	return root
 end
 
+-- The message and the proposed penalties list names: one line each, up to the buttons beside them.
+local function fitLines(root)
+	local night = root.close:IsShown()
+	local room = (root:GetWidth() or 0) > 100 and root:GetWidth() or 920
+	for _, b in ipairs(night and { root.selfBench } or { root.open, root.propose, root.confirmAbsence, root.selfBench }) do
+		if b:IsShown() then room = room - (b:GetWidth() or 0) - 8 end
+	end
+	root.message:SetWidth(math.max(room, 120))
+	root.absence:SetWidth(math.max(room, 120))
+end
+
 function NightsWindow:Layout()
 	local root = self.root
 	if not root then return end
@@ -157,7 +178,9 @@ function NightsWindow:Layout()
 		col:SetWidth(w)
 		col:ClearAllPoints()
 		col:SetPoint("TOPLEFT", root, "TOPLEFT", (i - 1) * (w + gap), -96)
+		for _, row in ipairs(col.rows) do fitRow(col, row) end
 	end
+	fitLines(root)
 	root.attTitle:ClearAllPoints()
 	root.attTitle:SetPoint("TOPLEFT", root, "TOPLEFT", 0, -96 - (self.LINEUP_ROWS * self.ROW_H + 44) - 12)
 	if root.table then
@@ -173,7 +196,8 @@ function NightsWindow:BuildTable()
 	if root.table then return root.table end
 	local function num(key) return function(d) return d[key] end end
 	root.table = Widgets.DataTable(root, {
-		{ id = "name", title = L["NIGHT_COL_MEMBER"], flex = 1, text = function(d) return short(d.name) end,
+		{ id = "name", title = L["NIGHT_COL_MEMBER"], flex = 1, member = function(d) return d.name end,
+			text = function(d) return short(d.name) end,
 			value = function(d) return d.name:lower() end },
 		{ id = "nights", title = L["NIGHT_COL_NIGHTS"], width = 110, align = "RIGHT", mono = true, text = num("played") },
 		{ id = "benched", title = L["NIGHT_COL_BENCHED"], width = 110, align = "RIGHT", mono = true, text = num("benched") },
@@ -317,6 +341,7 @@ local function fillColumn(col, names, runner, label, offset, rows)
 			row.name:SetText(short(name))
 			row.act:SetLabel(label)
 			row.act:SetShown(runner)
+			fitRow(col, row)
 			row:Show()
 		else
 			row:Hide()
@@ -360,6 +385,8 @@ function NightsWindow:Refresh()
 	root.confirmAbsence:ClearAllPoints()
 	root.confirmAbsence:SetPoint("RIGHT", root.propose, "LEFT", -8, 0)
 	root.selfBench:SetShown(nc:Me() ~= nil and not (mayRun and night == nil))
+
+	fitLines(root)
 
 	-- the lineup
 	-- locale-key: NIGHT_COL_RAID NIGHT_COL_BENCH NIGHT_COL_ABSENT

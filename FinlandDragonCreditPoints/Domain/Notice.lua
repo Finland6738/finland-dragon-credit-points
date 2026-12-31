@@ -46,9 +46,9 @@ function Notice.ValidateConfig(c)
 	return #p == 0, p
 end
 
--- The name without its realm ("Aurel-Camelot" -> "Aurel").
+-- The name as players read it ("Aurel-Camelot" -> "Aurel", "Aurel-Bell-Forever" -> "Aurel Bell").
 function Notice.ShortName(name)
-	return (tostring(name):match("^([^%-]+)")) or tostring(name)
+	return ns.Names.Display(name)
 end
 
 -- Fills the placeholders of `template` except {names}. `|` is doubled-proof: it never reaches chat from here.

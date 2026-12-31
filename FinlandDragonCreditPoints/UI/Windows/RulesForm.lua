@@ -121,7 +121,7 @@ local function control(self, row, field)
 		return row.select, RulesForm.CHOICE_W
 	end
 	if not row.edit then
-		row.edit = Widgets.EditBox(row, { width = RulesForm.NUMBER_W, maxLetters = 200, onChange = function(text, user)
+		row.edit = Widgets.EditBox(row, { width = RulesForm.NUMBER_W, maxLetters = 300, onChange = function(text, user)
 			if user then self:OnTyped(row, text) end
 		end })
 	end
@@ -297,6 +297,13 @@ function Form:OnTyped(row, text)
 		self:PaintLabel(row)
 		self:SetMessage(RulesForm.ErrorText(code), true)
 		return
+	end
+	if field.kind == "names" then   -- saved as the ledger writes them; a name that is not complete yet stays as typed
+		local list = RF.SplitNames(value)
+		if ns.Compat.NoRealms() then
+			for i, name in ipairs(list) do list[i] = ns.Compat.FullName(name) or name end
+		end
+		value = table.concat(list, ", ")
 	end
 	self:OnEdit(field, value)
 end

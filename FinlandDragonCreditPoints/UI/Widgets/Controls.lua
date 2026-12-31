@@ -286,7 +286,8 @@ end
 -- --- Truncated text ---------------------------------------------------------------------------------------------------
 
 -- A one-line text that may be cut ("..."): while the mouse is on `owner` and the text is cut, the tooltip shows all of it.
-function Widgets.TruncatedTip(owner, fs)
+-- `wrap`: a long line, which the tooltip writes on several.
+function Widgets.TruncatedTip(owner, fs, wrap)
 	fs:SetWordWrap(false)
 	if fs.SetMaxLines then fs:SetMaxLines(1) end
 	local function cut()
@@ -296,13 +297,87 @@ function Widgets.TruncatedTip(owner, fs)
 	owner:HookScript("OnEnter", function(self)
 		if not GameTooltip or not cut() then return end
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText(fs:GetText() or "")
+		if wrap then GameTooltip:SetText(fs:GetText() or "", 1, 1, 1, 1, true) else GameTooltip:SetText(fs:GetText() or "") end
 		GameTooltip:Show()
 		self.tipShown = true
 	end)
 	owner:HookScript("OnLeave", function(self)
 		if self.tipShown and GameTooltip then GameTooltip:Hide() end
 		self.tipShown = nil
+	end)
+end
+
+-- A text of one line over a page: cut at its width, whole in the tooltip.
+function Widgets.LineTip(parent, fs)
+	fs:SetJustifyH("LEFT")
+	local hit = CreateFrame("Frame", nil, parent)
+	hit:SetAllPoints(fs)
+	hit:EnableMouse(true)
+	Widgets.TruncatedTip(hit, fs, true)
+	return hit
+end
+
+-- --- Names in little room ----------------------------------------------------------------------------------------------
+
+-- Only a name without realms ("Aurel Bell", ADR 0014) is ever shortened: with realms these functions change nothing.
+
+-- The width of a column of names: wider where a name has a surname.
+function Widgets.NameWidth(width)
+	return ns.Compat and ns.Compat.NoRealms() and width + 50 or width
+end
+
+-- The first `n` characters of a text (a name may have accents: a character may be more than a byte).
+local function chars(text)
+	local out = {}
+	for c in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do out[#out + 1] = c end
+	return out
+end
+local function cutAt(list, n) return n < #list and table.concat(list, "", 1, n) .. "…" or table.concat(list) end
+
+-- Writes the ledger's `name` in `fs` so that it fits in `room`. The surname tells two players with one first name apart,
+-- so the first name is cut before it ("Thund… Wintermane"), and the tooltip of NameTip has the whole name. `after` is a
+-- short text behind the name; when it does not fit even so, it is left to the tooltip too. false: the name has no surname.
+function Widgets.FitName(fs, name, room, after)
+	fs.wholeName = nil
+	local first, surname = ns.Names.Split(name)
+	if not first then return false end
+	after = after or ""
+	local whole = first .. " " .. surname
+	fs:SetText(whole .. after)
+	local function fits()
+		local width = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or fs:GetStringWidth() or 0
+		return width <= room
+	end
+	if room <= 0 or fits() then return true end
+	fs.wholeName = whole .. after
+	local a, b = chars(first), chars(surname)
+	for _, tail in ipairs(after ~= "" and { after, "" } or { "" }) do
+		for n = #a, 1, -1 do
+			fs:SetText(cutAt(a, n) .. " " .. surname .. tail)
+			if fits() then return true end
+		end
+	end
+	for n = #b - 1, 1, -1 do
+		fs:SetText(cutAt(a, 1) .. " " .. cutAt(b, n))
+		if fits() then return true end
+	end
+	return true
+end
+
+-- While the mouse is on `owner`, the tooltip shows the whole names FitName had to shorten in `texts`.
+function Widgets.NameTip(owner, texts)
+	owner:HookScript("OnEnter", function(self)
+		local lines = {}
+		for _, fs in ipairs(texts) do if fs.wholeName then lines[#lines + 1] = fs.wholeName end end
+		if #lines == 0 or not GameTooltip then return end
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetText(table.concat(lines, "\n"))
+		GameTooltip:Show()
+		self.nameTipShown = true
+	end)
+	owner:HookScript("OnLeave", function(self)
+		if self.nameTipShown and GameTooltip then GameTooltip:Hide() end
+		self.nameTipShown = nil
 	end)
 end
 

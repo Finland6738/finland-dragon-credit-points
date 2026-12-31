@@ -24,7 +24,7 @@ AuditWindow.filter, AuditWindow.search = "all", ""
 AuditWindow.CHANGES_SHOWN = 4
 
 local function RC() return ns.RosterController end
-local function short(name) return (tostring(name or "?"):gsub("%-.*$", "")) end
+local function short(name) return ns.Names.Display(name) end
 
 -- The sentence of one entry. Council entries use the council's own line (the same words as /fdcp council audit).
 -- locale-key: AUDIT_CONFIG AUDIT_CONFIG_PRESET AUDIT_CONFIG_MORE AUDIT_PERMISSIONS AUDIT_COMPACTED AUDIT_RESTORED
@@ -70,7 +70,7 @@ local function columns()
 	return {
 		{ id = "date", title = L["HISTORY_COL_DATE"], width = 64, mono = true, text = function(d) return dayOf(d.ts) end,
 			value = function(d) return d.ts end },
-		{ id = "line", title = L["AUDIT_COL_ENTRY"], flex = 1, sortable = false, text = function(d) return AuditWindow.Line(d) end,
+		{ id = "line", title = L["AUDIT_COL_ENTRY"], flex = 1, sortable = false, tip = true, text = function(d) return AuditWindow.Line(d) end,
 			token = function(d) return d.voided and "text-3" or "text-1" end },
 	}
 end

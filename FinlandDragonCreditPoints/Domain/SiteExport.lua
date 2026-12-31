@@ -107,6 +107,7 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- Small helpers
 
+-- The first name alone, also without realms: whether the site gets the surname too is open (ADR 0014).
 local function short(name) return (tostring(name or "?"):gsub("%-.*$", "")) end
 
 local function Ledger() return ns.Ledger end

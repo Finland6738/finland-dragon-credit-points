@@ -320,7 +320,9 @@ function RuleFields.Get(rules, field)
 		return table.concat(v, ",")
 	elseif field.kind == "names" then
 		if type(v) ~= "table" then return nil end
-		return table.concat(v, ", ")
+		local shown = {}
+		for i, name in ipairs(v) do shown[i] = ns.Names.Split(name) and ns.Names.Display(name) or name end   -- ADR 0014
+		return table.concat(shown, ", ")
 	end
 	return v
 end

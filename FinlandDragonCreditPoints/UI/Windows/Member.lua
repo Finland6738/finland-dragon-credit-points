@@ -15,7 +15,7 @@ local L = ns.L
 
 MemberWindow.FRAME_NAME = "FDCPMemberFrame"
 
-local function short(name) return (tostring(name or "?"):gsub("%-.*$", "")) end
+local function short(name) return ns.Names.Display(name) end
 local function num(n)
 	if type(n) ~= "number" then return tostring(n) end
 	return (("%.2f"):format(n):gsub("0+$", ""):gsub("%.$", ""))

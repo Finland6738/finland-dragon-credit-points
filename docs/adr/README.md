@@ -21,4 +21,4 @@ They record *why* the project is built a certain way. A decision that changes is
 | [0011](0011-roster-requests-and-direct-additions.md) | Roster requests over GUILD, direct additions, the raid group without a declaration | accepted |
 | [0012](0012-network-base-from-a-shared-library.md) | The bus, the timers and the base of the network code come from a shared library | accepted, amended by 0013 |
 | [0013](0013-which-modules-of-azerothlib.md) | Which modules of AzerothLib this addon takes, and version 0.6.0 | accepted |
-| [0014](0014-names-of-players-without-realms.md) | How the ledger writes the names of players on a client without realms | accepted |
+| [0014](0014-names-of-players-without-realms.md) | How the names of players are written, shown and given on a client without realms | accepted |

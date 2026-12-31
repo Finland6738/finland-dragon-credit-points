@@ -28,7 +28,7 @@ Export.DISCORD_LIMIT = 1900   -- Discord refuses a message over 2000 characters;
 --         labels = { rank, member, class, role, credits, title (one %s), updated (one %s), part (two %d) } }.
 local NEUTRAL = { decimal = ".", group = "" }
 
-local function short(name) return (tostring(name or "?"):gsub("%-.*$", "")) end
+local function short(name) return ns.Names.Display(name) end
 local function round2(n) return floor(n * 100 + 0.5) / 100 end
 
 ---------------------------------------------------------------------------------------------------------------------

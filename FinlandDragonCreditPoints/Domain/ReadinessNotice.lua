@@ -44,7 +44,7 @@ end
 ReadinessNotice.Fill = fill
 
 local function short(name)
-	return (tostring(name):match("^([^%-]+)")) or tostring(name)
+	return ns.Names.Display(name)
 end
 
 -- The status of a row of the table (rows carry it at the top, results inside).

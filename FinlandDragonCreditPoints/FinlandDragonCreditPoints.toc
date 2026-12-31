@@ -25,6 +25,7 @@ Core\Config.lua
 Net\Codec.lua
 Net\Transport.lua
 Net\Protocol.lua
+Domain\Names.lua
 Domain\Classifier.lua
 Domain\Pricing.lua
 Domain\Reasons.lua

@@ -26,7 +26,7 @@ RosterForms.MAX_SPECS = 4          -- a class has at most four specs (the druid)
 
 local function RC() return ns.RosterController end
 local function RW() return ns.RosterWindow end
-local function short(name) return (tostring(name):gsub("%-.*$", "")) end
+local function short(name) return ns.Names.Display(name) end
 local function num(n)
 	if type(n) ~= "number" then return "?" end
 	return (("%.2f"):format(n):gsub("0+$", ""):gsub("%.$", ""))
@@ -66,6 +66,7 @@ function RosterForms:Confirm(opts)
 	self.pending = opts
 	d.title:SetText(opts.title or "")
 	d.body:SetText(opts.body or "")
+	d.card:SetHeight(math.max(300, 60 + (d.body:GetStringHeight() or 0) + 20 + 30 + 20))   -- a long list of names never reaches the buttons
 	d.ok:SetLabel(opts.confirm or L["ROSTER_CONFIRM"])
 	d.cancel:SetLabel(opts.cancel or L["ROSTER_CANCEL"])
 	d:Open()

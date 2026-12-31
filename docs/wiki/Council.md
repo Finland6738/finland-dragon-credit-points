@@ -12,7 +12,7 @@ The page shows what the addon already knows and sends your clicks to the same ru
 
 ## Who is on the council
 
-By default, the guild ranks with the *council member* permission (officers) who are **in the raid**. The guild may write an **explicit list of characters** in its rules: then the list replaces the rank. On WoW Forever write name and surname, `Aurel Bell`; in a command and in the queue of a legendary project use a hyphen, `Aurel-Bell`. A first name alone is not accepted there. The line at the top of the page tells you whether **you are on the council**, whether it is set by rank or by list, and how an award is decided in this guild:
+By default, the guild ranks with the *council member* permission (officers) who are **in the raid**. The guild may write an **explicit list of characters** in its rules: then the list replaces the rank. On WoW Forever write name and surname, `Aurel Bell` or `Aurel-Bell`, also in a command and in the queue of a legendary project; in a queue separate the names with commas. A first name alone is not accepted there. The line at the top of the page tells you whether **you are on the council**, whether it is set by rank or by list, and how an award is decided in this guild:
 
 - **the master looter confirms each proposal** (the preset);
 - **the addon awards by itself** unless a flag or a vote holds it;

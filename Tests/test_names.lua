@@ -187,17 +187,143 @@ describe("typed and shown names without realms", function()
 	end)
 end)
 
+-- The names as a player reads them (Domain/Names.lua).
+describe("a name shown to a player", function()
+	fit("is Name Surname without realms, the first name with one", function()
+		local show = FDCP.Names.Display
+		eq(show(BELL), "Aurel Bell"); eq(show(STONE), "Aurel Stone")
+		eq(show("Aurel-De Bell-Forever"), "Aurel De Bell")
+		eq(show("Aurel-TestRealm"), "Aurel"); eq(show("Aurel"), "Aurel"); eq(show("Aurel Bell"), "Aurel Bell")
+		eq(show("Aurel-Forever"), "Aurel"); eq(show(nil), "?"); eq(show(""), "")
+		eq(FDCP.Names.NO_REALM, C().NO_REALM)
+	end)
+
+	fit("is whole in the notices and in the Discord table, so two namesakes differ", function()
+		local lines = FDCP.Notice.Compose("Update: {names}", { BELL, STONE })
+		deepEq(lines, { "Update: Aurel Bell, Aurel Stone" })
+		eq(FDCP.SessionBoard.Short(BELL), "Aurel Bell")
+		assert(FDCP.SeasonController:Open({ confirmed = true, label = "S", instances = { { id = 409, size = 40 } } }))
+		for _, name in ipairs({ BELL, STONE }) do assert(FDCP.RosterController:AddMember(name, { class = "WARRIOR", ms1 = 73 })) end
+		local data = FDCP.Export.Data(FDCP.NightController:Ledger(), FDCP.NightController:Season().id)
+		deepEq({ data.rows[1].member, data.rows[2].member }, { "Aurel Bell", "Aurel Stone" })
+	end)
+
+	fit("is shortened before the surname when there is no room, whole characters only", function()
+		Mock.textScale = 0.5
+		local fs = FDCP.Theme.NewText(UIParent, "Body", "text-1")
+		local W = FDCP.Widgets
+		truthy(W.FitName(fs, "Ánduínïel-Wintermane-Forever", 1000)); eq(fs:GetText(), "Ánduínïel Wintermane"); isNil(fs.wholeName)
+		for n = 20, 14, -1 do
+			W.FitName(fs, "Ánduínïel-Wintermane-Forever", n * 6.5 + 0.1)
+			truthy(fs:GetText():find("Wintermane", 1, true), fs:GetText())
+			truthy(fs:GetStringWidth() <= n * 6.5 + 0.1, fs:GetText())
+			for bad in fs:GetText():gmatch("[\194-\244]([^\128-\191])") do error("half a character: " .. bad) end
+		end
+		eq(fs.wholeName, "Ánduínïel Wintermane")
+		W.FitName(fs, BELL, 1000, " +2"); eq(fs:GetText(), "Aurel Bell +2"); isNil(fs.wholeName)
+		fs:SetText("Aurel"); falsy(W.FitName(fs, "Aurel-TestRealm", 1)); eq(fs:GetText(), "Aurel")
+		eq(W.NameWidth(100), 150)
+	end)
+end)
+
+describe("names typed in a command", function()
+	fit("a list has names with a space or with a hyphen", function()
+		deepEq(C().NameList("Aurel Bell, Bryn-Oak; Aurel-Stone"), { "Aurel Bell", "Bryn-Oak", "Aurel-Stone" })
+		deepEq(C().NameList("Aurel-Bell Bryn-Oak"), { "Aurel-Bell", "Bryn-Oak" })
+		deepEq(C().NameList(" Aurel Bell "), { "Aurel Bell" }); deepEq(C().NameList(""), {})
+		local draft = FDCP.LegendaryService.ParseOpen("Hammer; 19101; 19102; Aurel Bell; Aurel Stone, Bryn-Oak")
+		eq(draft.builder, "Aurel Bell"); deepEq(draft.queue, { "Aurel Stone", "Bryn-Oak" })
+	end)
+
+	it("with realms every word is a name, as before", function()
+		T.boot(function() end)
+		deepEq(C().NameList("Aurel Bryn, Corin"), { "Aurel", "Bryn", "Corin" })
+		isNil(FDCP.LegendaryService.ParseOpen("Hammer; 19101; 19102; Aurel Bell"))
+		eq(FDCP.Widgets.NameWidth(100), 100)
+	end)
+
+	fit("the council votes for and corrects a player under both spellings", function()
+		local CS, voted, adjusted = FDCP.CouncilService, {}, {}
+		CS.Vote = function(_, who) voted[#voted + 1] = C().FullName(who); return true end
+		CS.Adjust = function(_, who, d, reason) adjusted[#adjusted + 1] = { C().FullName(who), d, reason }; return { payload = { member = BELL, reason = "BONUS" } } end
+		for _, who in ipairs({ "Aurel Bell", "Aurel-Bell" }) do
+			CS.Command("council vote " .. who)
+			CS.Command("council adjust " .. who .. " -1.5 bonus")
+			CS.Command("council adjust " .. who .. " +2 bonus")
+		end
+		deepEq(voted, { BELL, BELL })
+		deepEq(adjusted, { { BELL, -1.5, "BONUS" }, { BELL, 2, "BONUS" }, { BELL, -1.5, "BONUS" }, { BELL, 2, "BONUS" } })
+	end)
+end)
+
+describe("names in the settings and the dialogs", function()
+	fit("the council's list is saved as the ledger writes names, and shown as Name Surname", function()
+		local RF = FDCP.RuleFields
+		Mock.Slash("/fdcp")
+		FDCP.MainWindow:SelectTab("settings")
+		FDCP.SettingsWindow.root.sub:Select("rules")
+		local form = FDCP.SettingsWindow.rules
+		form.list:Select("council")
+		local field = RF.Field("council.members")
+		local row
+		for i, f in ipairs(form.fields) do if f == field then row = form.rows[i] end end
+		Mock.TypeInto(row.edit.edit, "Aurel Bell, Aurel-Stone, Bryn")
+		deepEq(form.draft.council.members, { BELL, STONE, "Bryn" })
+		eq(RF.Get(form.draft, field), "Aurel Bell, Aurel Stone, Bryn")
+		eq(RF.Get({ council = { members = { "Aurel-TestRealm" } } }, field), "Aurel-TestRealm", "with a realm as before")
+	end)
+
+	fit("restoring a backup names who made it", function()
+		assert(FDCP.SeasonController:Open({ confirmed = true, label = "S", instances = { { id = 409, size = 40 } } }))
+		Mock.Slash("/fdcp")
+		FDCP.MainWindow:SelectTab("history")
+		FDCP.HistoryWindow:ShowSub("backup")
+		local BW = FDCP.BackupWindow
+		BW:SetMode("backup")
+		BW:SetText(assert(FDCP.BackupService:BackupText()))
+		BW:OnApply()
+		contains(BW.dialog.body:GetText(), "Testchar Wintermane")
+		falsy(BW.dialog.body:GetText():find("-Forever", 1, true))
+	end)
+
+	fit("the button that confirms a penalty leaves the name to the message", function()
+		local CS = FDCP.CheatService
+		local target = { member = BELL, cause = "X", item = 1, sid = "s", amount = 2 }
+		CS.IsArmed = function() return true end
+		eq(CS:Label(target), FDCP.L["ML_PENALIZE"]:format("2") .. "?")
+		contains(CS:Question(target), "Aurel Bell")
+		target.member = "Aurel-TestRealm"
+		isNil(CS:Question(target)); contains(CS:Label(target), "Aurel")
+	end)
+end)
+
 describe("the public API without realms", function()
-	fit("finds a player under every spelling and gives the ledger's form", function()
+	local OUT, OUT2 = "Aurel Bell-Forever", "Aurel Stone-Forever"
+	fit("gives Name Surname-Forever everywhere, and finds a player under every spelling", function()
 		assert(FDCP.SeasonController:Open({ confirmed = true, label = "S", instances = { { id = 409, size = 40 } } }))
 		for _, name in ipairs({ "Aurel Bell", "Aurel Stone" }) do
 			assert(FDCP.RosterController:AddMember(name, { class = "WARRIOR", ms1 = 73 }))
 		end
+		local L = FDCP.NightController:Ledger()
+		assert(FDCP.Members.LinkAlt(L, { author = ME, ts = 9, season = FDCP.NightController:Season().id, alt = OAK, main = BELL }))
+		Mock.encounter.Set({ instance = { name = "Molten Core", type = "raid", difficultyID = 14, difficultyName = "Normal", maxPlayers = 40, instanceID = 409 } })
+		Mock.group.Set({ raid = true, members = { { name = "Aurel Bell", inGuild = true } } })
+		Mock.Advance(3)
+		assert(FDCP.NightController:Open({}))
 		local API = FinlandDragonCreditPointsAPI
-		for _, name in ipairs({ "Aurel Bell", "Aurel-Bell", BELL }) do   -- Azeroth Accord asks with "Aurel Bell"
-			eq(API.GetMember(name).name, BELL, name); eq(API.GetCredits(name).name, BELL, name)
+		for _, name in ipairs({ "Aurel Bell", "Aurel-Bell", BELL, OUT }) do
+			eq(API.GetMember(name).name, OUT, name); eq(API.GetCredits(name).name, OUT, name)
 		end
-		eq(API.GetMember("Aurel Stone").name, STONE)
+		eq(API.GetMember("Aurel Stone").name, OUT2)
 		isNil(API.GetMember("Aurel")); isNil(API.GetCredits("Aurel"))
+		local alt = API.GetMember("Bryn Oak")
+		eq(alt.name, OUT); truthy(alt.viaAlt); deepEq(alt.alts, { "Bryn Oak-Forever" })
+		eq(API.GetCredits("Bryn-Oak").name, OUT)
+		local pool, list = API.GetPool(), API.GetCreditList()
+		deepEq({ pool[1].name, pool[2].name }, { OUT, OUT2 }); deepEq({ list[1].name, list[2].name }, { OUT, OUT2 })
+		deepEq(API.GetNight().raid, { OUT })
+		local FP = FDCP.PublicAPI.Fingerprint
+		falsy(FP({ pool, list, API.GetNight() }):find(BELL, 1, true), "the ledger's form does not go out")
+		truthy(FP(FDCP.Ledger.Sorted(L)):find(BELL, 1, true), "and stays in the ledger")
 	end)
 end)

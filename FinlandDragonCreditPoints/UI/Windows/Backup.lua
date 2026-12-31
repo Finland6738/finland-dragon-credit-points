@@ -195,7 +195,8 @@ function BackupWindow:OnApply()
 		d = self:Dialog()
 		self.pending = { kind = "restore", text = text }
 		d.title:SetText(L["BACKUP_RESTORE_TITLE"])
-		d.body:SetText(L["BACKUP_RESTORE_BODY"]:format(preview.events, preview.new, tostring(preview.by or "?")))
+		local by = ns.Names.Split(preview.by) and ns.Names.Display(preview.by) or tostring(preview.by or "?")
+		d.body:SetText(L["BACKUP_RESTORE_BODY"]:format(preview.events, preview.new, by))
 	else
 		return
 	end

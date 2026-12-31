@@ -28,7 +28,7 @@ local function LS() return ns.LegendaryService end
 local function SB() return ns.SessionBoard end
 local function ML() return ns.MLSession end
 local function me() return ns.GuildRanks and ns.GuildRanks.Me() or nil end
-local short = function(name) return (tostring(name or "?"):gsub("%-.*$", "")) end
+local function short(name) return ns.Names.Display(name) end
 
 local function enable(button, on)
 	button:SetEnabled(on and true or false)
@@ -178,6 +178,7 @@ function CouncilWindow:OnPenalize()
 	local r, code = CheatS:Click(target)
 	if r == "ARMED" then
 		self.card.penalize:SetLabel(CheatS:Label(target))
+		if CheatS:Question(target) then self:SetMessage(CheatS:Question(target)) end
 		return
 	end
 	if not r then return self:SetMessage(L["COUNCIL_REFUSED"]:format(SB().ErrorText(code)), true) end
@@ -220,7 +221,8 @@ function CouncilWindow:BuildAwards(pane)
 				fs:SetText(itemName(r.item))
 				Theme.TextRGB(fs, itemColor(r.item))
 			end },
-		{ id = "winner", title = L["COUNCIL_COL_WINNER"], width = 120, sortable = false, text = function(r) return short(r.member) end,
+		{ id = "winner", title = L["COUNCIL_COL_WINNER"], width = Widgets.NameWidth(120), sortable = false, member = function(r) return r.member end,
+			text = function(r) return short(r.member) end,
 			render = function(fs, r)
 				fs:SetText(short(r.member))
 				Theme.ClassText(fs, ns.RosterWindow.ClassColor(SC() and SC():ClassOf(r.member)))
@@ -251,7 +253,7 @@ function CouncilWindow:BuildAudit(pane)
 	a.help:SetJustifyH("LEFT")
 	a.help:SetText(L["COUNCIL_AUDIT_HELP"])
 	a.table = Widgets.DataTable(pane, {
-		{ id = "line", title = L["COUNCIL_COL_INTERVENTION"], flex = 1, sortable = false, text = function(r) return r.text end,
+		{ id = "line", title = L["COUNCIL_COL_INTERVENTION"], flex = 1, sortable = false, tip = true, text = function(r) return r.text end,
 			token = function(r) return r.voided and "text-3" or "text-1" end },
 	}, { rowHeight = 30, headerHeight = 26, pool = 40, rowSetup = function(r)
 		for _, fs in ipairs(r.cells) do fs:SetWordWrap(false) end
@@ -273,7 +275,7 @@ function CouncilWindow:BuildLegendary(pane)
 	g.mode:SetJustifyH("LEFT")
 	g.table = selectableTable(pane, {
 		{ id = "name", title = L["COUNCIL_COL_PROJECT"], flex = 1, sortable = false, text = function(p) return p.name end },
-		{ id = "builder", title = L["COUNCIL_COL_BUILDER"], width = 100, sortable = false,
+		{ id = "builder", title = L["COUNCIL_COL_BUILDER"], width = Widgets.NameWidth(100), sortable = false, member = function(p) return p.builder end,
 			text = function(p) return p.builder and short(p.builder) or L["LEGENDARY_NOBODY"] end },
 		{ id = "pieces", title = L["COUNCIL_COL_PIECES"], width = 64, sortable = false, align = "RIGHT", mono = true,
 			text = function(p) return ("%d/%d"):format(#p.paid, #p.pieces) end },
@@ -530,7 +532,7 @@ function CouncilWindow:BuildDialog()
 	d.c = Widgets.EditBox(card, { width = 572, maxLetters = 250 })
 	place(d.c, card, 24, -344)
 	d.dLabel = label(card, 24, -384)
-	d.d = Widgets.EditBox(card, { width = 572, maxLetters = 250 })
+	d.d = Widgets.EditBox(card, { width = 572, maxLetters = 1100 })   -- a queue of forty names with a surname
 	place(d.d, card, 24, -402)
 	d.error = Theme.NewText(card, "Small", "warn")
 	d.error:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 24, 28)
@@ -672,8 +674,7 @@ function CouncilWindow:DialogSave()
 		local queue
 		local names = trim(d.d:GetText())
 		if names ~= "" then
-			queue = {}
-			for name in names:gmatch("[^%s,;]+") do queue[#queue + 1] = name end
+			queue = ns.Compat.NameList(names)
 		end
 		local e, code = LS():Open({ name = trim(d.a:GetText()), item = final[1], pieces = LS().ParseItems(d.c:GetText()),
 			builder = builder, queue = queue })

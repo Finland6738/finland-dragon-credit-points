@@ -266,6 +266,25 @@ function Compat.WhisperName(name)
 	return first and (first .. " " .. surname) or name
 end
 
+-- The names in a list typed by a player, with commas between them. With spaces only: on a client without realms
+-- "Aurel Bell" is one name, "Aurel-Bell Bryn-Oak" are two; with realms every word is a name.
+function Compat.NameList(text)
+	local out, noRealms = {}, Compat.NoRealms()
+	for part in tostring(text or ""):gmatch("[^,;]+") do
+		local words, joined = {}, true
+		for word in part:gmatch("%S+") do
+			words[#words + 1] = word
+			joined = joined and word:find("%-") ~= nil
+		end
+		if noRealms and not joined then
+			out[#out + 1] = table.concat(words, " ")
+		else
+			for _, word in ipairs(words) do out[#out + 1] = word end
+		end
+	end
+	return out
+end
+
 -- Every spelling of a name on a client without realms (the report removes them all); an empty list with realms.
 function Compat.NameSpellings(name)
 	if type(name) ~= "string" or not Compat.NoRealms() then return {} end

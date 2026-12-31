@@ -7,11 +7,14 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Fixed
 
 - **On WoW Forever the addon can write credits and sync.** Players there have no realm, so 1.0.5 had no name to write in the ledger. A player is now `Name-Surname-Forever`, for example `Aurel-Bell-Forever` ([ADR 0014](docs/adr/0014-names-of-players-without-realms.md)). With realms names stay as they were. Tried only against the simulated client, not seen in the game.
-  - Two players with the same first name are two players, each with their own credits and guild rank. The windows, the chat messages and the exports show the first name only, so there they look the same.
+  - Two players with the same first name are two players, each with their own credits and guild rank.
+  - Windows, tooltips, chat, notices and the exports for Discord, CSV and JSON show name and surname, `Aurel Bell`. In a narrow place the first name is cut, not the surname, and the tooltip has the whole name. The files for the community site still have the first name only.
+  - Other addons get `Aurel Bell-Forever` from the public API, the form Azeroth Accord finds in its roster (tried with Accord's real code). With realms the API does not change.
   - Whispers go to `Aurel Bell`. Which spelling the game accepts is not verified.
-  - A first name alone is not accepted as a player there. In a command and in a legendary project's queue write `Aurel-Bell`.
-  - Known limit: Azeroth Accord does not recognise the names it gets from this addon there yet (its list of who has not declared for the season shows everybody). Details in the ADR.
+  - A first name alone is not accepted as a player there. The council's commands and a legendary project's queue take `Aurel Bell` and `Aurel-Bell`; in a queue separate the names with commas.
 - The council's list of names in the rules also works with names typed without a realm, or as `Aurel Bell` on WoW Forever. Before, such a name matched nobody.
+- In the detail of a night (**History**) a long list of raiders no longer runs over the list of what dropped. Not seen in the game.
+- Long lists of names no longer run over the buttons in the confirmation of "Add the raid group" and on the page of the night, and a cut line of the audit shows whole in its tooltip. Not seen in the game.
 
 ### Changed
 

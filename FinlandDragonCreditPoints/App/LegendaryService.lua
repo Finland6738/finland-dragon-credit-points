@@ -83,7 +83,7 @@ end
 -- The command (words from the locale)
 
 local function say(text) if ns.addon then ns.addon:Print(text) end end
-local function short(name) return (tostring(name or "?"):gsub("%-.*$", "")) end
+local function short(name) return ns.Names.Display(name) end
 local function errorText(code)
 	if ns.SessionBoard then return ns.SessionBoard.ErrorText(code) end
 	return tostring(code)
@@ -117,11 +117,10 @@ function LS.ParseOpen(args)
 	if #final ~= 1 then return nil end
 	local builder = fields[4]
 	if builder == "" or builder == "-" then builder = nil end
-	if builder and builder:find("%s") then return nil end
+	if builder and builder:find("%s") and not ns.Compat.NoRealms() then return nil end   -- there "Name Surname" is one player
 	local queue
 	if fields[5] and fields[5] ~= "" then
-		queue = {}
-		for name in fields[5]:gmatch("%S+") do queue[#queue + 1] = name end
+		queue = ns.Compat.NameList(fields[5])
 	end
 	return { name = fields[1], item = final[1], pieces = LS.ParseItems(fields[3]), builder = builder, queue = queue }
 end

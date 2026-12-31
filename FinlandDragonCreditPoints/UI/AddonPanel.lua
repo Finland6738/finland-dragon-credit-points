@@ -91,6 +91,8 @@ function AddonPanel:Build(page, titleBar)
 		r.state:SetPoint("LEFT", r, "LEFT", 150, 0)
 		r.version = Theme.NewText(r, "MonoSmall", "text-3")
 		r.version:SetPoint("RIGHT", r, "RIGHT", -4, 0)
+		r:EnableMouse(true)
+		Widgets.NameTip(r, { r.name })
 		r:Hide()
 		root.rows[i] = r
 	end
@@ -147,6 +149,7 @@ function AddonPanel:Refresh()
 		local data = rows[i]
 		if data then
 			r.name:SetText(ns.Notice.ShortName(data.name))
+			Widgets.FitName(r.name, data.name, 150 - 4 - 6)   -- up to the state
 			r.state:SetText(data.label)
 			Theme.Text(r.state, TOKENS[data.state] or "text-3")
 			r.version:SetText(data.av and L["ADDON_PANEL_VERSION"]:format(tostring(data.av)) or "")

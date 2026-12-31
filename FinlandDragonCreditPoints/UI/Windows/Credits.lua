@@ -93,7 +93,8 @@ local function columns(nights)
 	local cols = {
 		{ id = "rank", title = L["CREDITS_COL_RANK"], width = 60, mono = true, text = function(d) return d.rank end,
 			value = function(d) return d.rank end },
-		{ id = "player", title = L["CREDITS_COL_PLAYER"], flex = 1, text = function(d) return ns.RosterWindow.ShortName(d.member) end,
+		{ id = "player", title = L["CREDITS_COL_PLAYER"], flex = 1, member = function(d) return d.member end,
+			text = function(d) return ns.RosterWindow.ShortName(d.member) end,
 			value = function(d) return ns.RosterWindow.ShortName(d.member):lower() end,
 			render = function(fs, d)
 				fs:SetText(ns.RosterWindow.ShortName(d.member))

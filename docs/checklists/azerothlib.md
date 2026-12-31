@@ -51,7 +51,7 @@ You need a raid group of two, both with the addon. / Serve un gruppo raid di due
 
 ## 4. Names on WoW Forever / Nomi su WoW Forever
 
-There a player is written `Name-Surname-Forever` ([ADR 0014](../adr/0014-names-of-players-without-realms.md)). Use a test guild or a season you can close: what you write stays in the ledger. The windows show the first name only. / Lì un giocatore si scrive `Nome-Cognome-Forever`. Usa una gilda di prova o una season che puoi chiudere: quello che scrivi resta nel registro. Le finestre mostrano solo il nome.
+There a player is written `Name-Surname-Forever` ([ADR 0014](../adr/0014-names-of-players-without-realms.md)). Use a test guild or a season you can close: what you write stays in the ledger. The windows show `Name Surname`. / Lì un giocatore si scrive `Nome-Cognome-Forever`. Usa una gilda di prova o una season che puoi chiudere: quello che scrivi resta nel registro. Le finestre mostrano `Nome Cognome`.
 
 | # | Check / Verifica | Expected / Atteso |
 |---|---|---|
@@ -63,6 +63,10 @@ There a player is written `Name-Surname-Forever` ([ADR 0014](../adr/0014-names-o
 | 4.6 | In a raid with loot: open a roll, answer and roll, both players. / In raid con un loot: apri un roll, rispondete e rollate entrambi. | Both rolls are in the master looter's window, each beside its player. / I due roll sono nella finestra del master looter, ognuno accanto al suo giocatore. |
 | 4.7 | Confirm the award and hand the item over. / Conferma l'assegnazione e consegna l'oggetto. | The item is marked as received and the winner has the credits. / L'oggetto risulta ricevuto e il vincitore ha i crediti. |
 | 4.8 | Repeat 4.3 inside a dungeon or raid instance. / Ripeti 4.3 dentro un'istanza. | The same two players, no one listed twice. / Gli stessi due giocatori, nessuno due volte. |
+| 4.9 | Look at **Credits**, every page of **Roster**, **Loot** and **History**, with the window at its smallest and at its normal size. / Guarda **Crediti**, tutte le pagine di **Roster**, **Loot** e **Storico**, con la finestra alla misura minima e a quella normale. | Every player has name and surname, nowhere `-Forever`. A name that is too long is cut in the first name (`Thund… Wintermane`), it runs over nothing, and the mouse on the row shows it whole. / Ogni giocatore ha nome e cognome, mai `-Forever`. Un nome troppo lungo è tagliato nel nome (`Thund… Wintermane`), non copre niente, e con il mouse sulla riga si legge intero. |
+| 4.10 | Read what the addon writes in chat: an award, an addon notice, `/fdcp council awards`. / Leggi quello che l'addon scrive in chat: un'assegnazione, un avviso sull'addon, `/fdcp council awards`. | Name and surname, with a space. / Nome e cognome, con lo spazio. |
+| 4.11 | With Azeroth Accord too, and this addon as its source of the season: open Accord's season page. / Anche con Azeroth Accord, e questo addon come fonte della season: apri la pagina della season di Accord. | Who is in the pool is not in the list of who has not declared. / Chi è nel pool non è nell'elenco di chi non si è dichiarato. |
+| 4.12 | **History › Nights**, a night with twenty raiders or more, the window at its smallest. / **Storico › Serate**, una serata con almeno venti raider, finestra alla misura minima. | The list of names stays above the list of what dropped; with the mouse on it you read it whole. / L'elenco dei nomi resta sopra quello degli oggetti; con il mouse sopra si legge intero. |
 
 ## 5. Report / Segnalazione
 

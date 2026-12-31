@@ -16,7 +16,7 @@ LogWindow.STATES = { "all", "assigned", "unassigned", "voided" }
 LogWindow.state, LogWindow.search = "all", ""
 
 local function RC() return ns.RosterController end
-local function short(name) return (tostring(name or "?"):gsub("%-.*$", "")) end
+local function short(name) return ns.Names.Display(name) end
 local function num(n)
 	if type(n) ~= "number" then return tostring(n) end
 	return (("%.2f"):format(n):gsub("0+$", ""):gsub("%.$", ""))
@@ -65,7 +65,8 @@ local function columns()
 				fs:SetText(d.voided and (name .. " " .. L["ITEM_DROP_VOIDED"]) or name)
 				if d.voided then Theme.Text(fs, "text-3") else Theme.TextRGB(fs, color[1], color[2], color[3]) end
 			end },
-		{ id = "to", title = L["HISTORY_COL_TO"], flex = 1, text = LogWindow.Recipient },
+		{ id = "to", title = L["HISTORY_COL_TO"], flex = 1, member = function(d) return d.target == "member" and d.member or nil end,
+			text = LogWindow.Recipient },
 		{ id = "response", title = L["HISTORY_COL_RESPONSE"], width = 110, text = LogWindow.Response },
 		{ id = "cost", title = L["HISTORY_COL_COST"], width = 64, align = "RIGHT", mono = true,
 			text = function(d) return d.kind == "AWARD" and num(d.cost) or "" end, value = function(d) return d.cost end },

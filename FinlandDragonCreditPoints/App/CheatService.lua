@@ -99,12 +99,20 @@ function CheatService:IsArmed(target)
 	return type(target) == "table" and a ~= nil and a.key == keyOf(target) and clock() - a.at <= self.CONFIRM_SECONDS
 end
 
+-- The whole question for a player with a surname (ADR 0014): their name is too long for the button, so the window writes it in
+-- its message line. nil with realms, where the button has it.
+function CheatService:Question(target)
+	if type(target) ~= "table" or not ns.Names.Split(target.member) then return nil end
+	return ns.L["ML_PENALIZE_CONFIRM"]:format(tostring(target.amount or self:Amount()), ns.Names.Display(target.member))
+end
+
 -- locale-key: ML_PENALIZE ML_PENALIZE_CONFIRM
 function CheatService:Label(target)
 	local L = ns.L
 	local amount = type(target) == "table" and (target.amount or self:Amount()) or self:Amount()
 	if self:IsArmed(target) then
-		return L["ML_PENALIZE_CONFIRM"]:format(tostring(amount), (tostring(target.member):gsub("%-.*$", "")))
+		if self:Question(target) then return L["ML_PENALIZE"]:format(tostring(amount)) .. "?" end
+		return L["ML_PENALIZE_CONFIRM"]:format(tostring(amount), ns.Names.Display(target.member))
 	end
 	return L["ML_PENALIZE"]:format(tostring(amount))
 end

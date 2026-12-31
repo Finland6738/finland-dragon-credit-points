@@ -177,7 +177,7 @@ end
 -- The command (words from the locale)
 
 local function say(text) if ns.addon then ns.addon:Print(text) end end
-local function short(name) return (tostring(name or "?"):gsub("%-.*$", "")) end
+local function short(name) return ns.Names.Display(name) end
 local function errorText(code)
 	if ns.SessionBoard then return ns.SessionBoard.ErrorText(code) end
 	return tostring(code)
@@ -238,9 +238,10 @@ function CS.Command(input)
 	if sub == "" then return status() end
 	if sub == "vote" then
 		if args == "" then return say(L()["COUNCIL_USAGE"]) end
-		local ok, code = CS:Vote(args:match("^(%S+)"))
+		local who = ns.Compat.NoRealms() and args or args:match("^(%S+)")   -- without realms "Name Surname" is one player
+		local ok, code = CS:Vote(who)
 		if not ok then return say(L()["COUNCIL_REFUSED"]:format(errorText(code))) end
-		return say(L()["COUNCIL_VOTED"]:format(short(fullName(args:match("^(%S+)")))))
+		return say(L()["COUNCIL_VOTED"]:format(short(fullName(who))))
 	end
 	if sub == "awards" then
 		local list = CS:Voidable()
@@ -267,6 +268,7 @@ function CS.Command(input)
 	end
 	if sub == "adjust" then
 		local who, delta, reason = args:match("^(%S+)%s+(%S+)%s*(%S*)$")
+		if ns.Compat.NoRealms() then who, delta, reason = args:match("^(.-)%s+([%+%-]?[%d%.]+)%s*(%S*)$") end
 		local d = tonumber(delta or "")
 		if not who or not d then return say(L()["COUNCIL_USAGE"]) end
 		if reason == "" then return say(L()["COUNCIL_ADJUST_REASONS"]:format(reasonList(ns.Council.ADJUST_ORDER))) end

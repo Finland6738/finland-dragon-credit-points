@@ -69,7 +69,7 @@ end
 -- The command (words from the locale)
 
 local function say(text) if ns.addon then ns.addon:Print(text) end end
-local function short(name) return (tostring(name or "?"):gsub("%-.*$", "")) end
+local function short(name) return ns.Names.Display(name) end
 local function errorText(code)
 	if ns.SessionBoard then return ns.SessionBoard.ErrorText(code) end
 	return tostring(code)

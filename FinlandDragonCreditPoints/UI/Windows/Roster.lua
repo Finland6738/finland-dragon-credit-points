@@ -43,7 +43,7 @@ local FACTION_KEYS = { Horde = "FACTION_Horde", Alliance = "FACTION_Alliance" }
 function RosterWindow.FactionName(faction) return L[FACTION_KEYS[faction] or "FACTION_Horde"] end
 
 -- "Aurel-Realm" -> "Aurel"
-local function short(name) return (tostring(name):gsub("%-.*$", "")) end
+local function short(name) return ns.Names.Display(name) end
 RosterWindow.ShortName = short
 
 -- The spec of an entry: "Holy" (the table's name), or an empty text.
@@ -133,6 +133,8 @@ local function buildRow(card, i)
 		RosterWindow:OnToggleStatus(r.member, r.nextStatus)
 	end })
 	r.status:SetPoint("RIGHT", r, "RIGHT", 0, 0)
+	r:EnableMouse(true)
+	Widgets.NameTip(r, { r.name })
 	r:Hide()
 	return r
 end
@@ -216,7 +218,7 @@ function RosterWindow:BuildPool(pane)
 	pool.inbox.undeclared = Theme.NewText(pool.inbox, "Small", "text-3")
 	pool.inbox.undeclared:SetPoint("TOPLEFT", pool.inbox, "TOPLEFT", 16, -126)
 	pool.inbox.undeclared:SetPoint("TOPRIGHT", pool.inbox, "TOPRIGHT", -16, -126)
-	pool.inbox.undeclared:SetJustifyH("LEFT")
+	Widgets.LineTip(pool.inbox, pool.inbox.undeclared)
 	pool.inbox:Hide()
 	pane:SetScript("OnSizeChanged", function() RosterWindow:LayoutPool() end)
 	self:LayoutPool()
@@ -379,7 +381,9 @@ function RosterWindow:RefreshPool()
 			if m then
 				row.member = m.member
 				Widgets.PaintClassMark(row.square, self.ClassColor(m.class))
-				row.name:SetText(short(m.member) .. (m.altCount > 0 and L["ROSTER_ALTS"]:format(m.altCount) or ""))
+				local alts = m.altCount > 0 and L["ROSTER_ALTS"]:format(m.altCount) or ""
+				row.name:SetText(short(m.member) .. alts)
+				Widgets.FitName(row.name, m.member, 118 - 18 - 6, alts)   -- up to the spec
 				if Theme.IsDark() then Theme.Text(row.name, "text-1") end
 				row.spec:SetText(specText(m))
 				row.trial:SetShown(m.status == "TRIAL")

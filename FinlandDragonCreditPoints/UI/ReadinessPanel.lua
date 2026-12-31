@@ -25,7 +25,7 @@ ReadinessPanel.STATUS_TOKEN = { OK = "ok", WARN = "warn", MISSING = "err", UNKNO
 local function check() return ns.ReadinessCheck end
 local function notifier() return ns.ReadinessNotifier end
 local function allowed() local ok = check():CanManage(); return ok == true end
-local function short(name) return (tostring(name):gsub("%-.*$", "")) end
+local function short(name) return ns.Names.Display(name) end
 
 -- The message of a refused action.
 -- locale-key: READY_ERR_NOT_IN_RAID READY_ERR_DISABLED READY_ERR_TOO_SOON READY_ERR_THROTTLED READY_ERR_RANK_TOO_LOW READY_ERR_PENDING
@@ -81,7 +81,8 @@ end
 
 local function columns()
 	local cols = {
-		{ id = "name", title = L["READY_COL_NAME"], width = 116, text = function(d) return short(d.name) end,
+		{ id = "name", title = L["READY_COL_NAME"], width = Widgets.NameWidth(116), member = function(d) return d.name end,
+			text = function(d) return short(d.name) end,
 			value = function(d) return short(d.name):lower() end,
 			render = function(fs, d)
 				fs:SetText(short(d.name))

@@ -30,7 +30,7 @@ MLSession.SUBTABS = { "session", "deliver", "council" }   -- Council: UI/Windows
 
 local function SC() return ns.SessionController end
 local function SB() return ns.SessionBoard end
-local short = function(name) return (tostring(name):gsub("%-.*$", "")) end
+local function short(name) return ns.Names.Display(name) end
 
 -- The game's own quality colours (the client's function wins when it has the quality).
 local QUALITY = {
@@ -116,6 +116,7 @@ local function buildItemRow(list, i)
 	r.badge = Widgets.Badge(r, "", "neutral")
 	r.badge:SetPoint("RIGHT", r, "RIGHT", -10, 0)
 	r:SetScript("OnClick", function(self) if self.index then MLSession:Select(self.index) end end)
+	Widgets.NameTip(r, { r.sub })
 	r:Hide()
 	return r
 end
@@ -137,7 +138,8 @@ local function candidateColumns()
 		return text
 	end
 	return {
-		{ id = "name", title = L["ML_COL_CANDIDATE"], flex = 1.2, text = function(d) return d.name end,
+		{ id = "name", title = L["ML_COL_CANDIDATE"], flex = 1.2, member = function(d) return d.player end,
+			text = function(d) return d.name end,
 			value = function(d) return d.name:lower() end,
 			render = function(fs, d)
 				fs:SetText(d.name)
@@ -412,10 +414,11 @@ function MLSession:OnPenalize()
 	local r, code = CS:Click(target)
 	if r == "ARMED" then
 		self.ui.penalize:SetLabel(CS:Label(target))
+		if CS:Question(target) then self:SetMessage(CS:Question(target)) end
 		return
 	end
 	if not r then return self:SetMessage(SB().ErrorText(code), true) end
-	self:SetMessage(L["ML_PENALIZED"]:format(tostring(target.amount or CS:Amount()), (tostring(target.member):gsub("%-.*$", ""))))
+	self:SetMessage(L["ML_PENALIZED"]:format(tostring(target.amount or CS:Amount()), ns.Names.Display(target.member)))
 	self:Refresh()
 end
 
@@ -457,7 +460,8 @@ function MLSession:BuildDeliver(pane)
 				fs:SetText(MLSession.ItemName(r.itemID, MLSession:ItemInfo(r.itemID)))
 				Theme.TextRGB(fs, MLSession.QualityColor(r.quality or MLSession:ItemInfo(r.itemID).quality))
 			end },
-		{ id = "winner", title = L["ML_COL_WINNER"], width = 150, text = function(r) return SB().Short(r.recipient or "") end,
+		{ id = "winner", title = L["ML_COL_WINNER"], width = Widgets.NameWidth(150), member = function(r) return r.recipient end,
+			text = function(r) return SB().Short(r.recipient or "") end,
 			render = function(fs, r)
 				fs:SetText(SB().Short(r.recipient or ""))
 				Theme.ClassText(fs, ns.RosterWindow.ClassColor(SC() and SC():ClassOf(r.recipient)))
@@ -517,6 +521,7 @@ local function paintRow(self, r, item)
 	local sub = self.CategoryName(item.category) .. " · " .. costText(item)
 	if item.winner then sub = SB().Short(item.winner) .. " · " .. SB().CreditsText(item.paid) end
 	r.sub:SetText(sub)
+	Widgets.FitName(r.sub, item.winner, r.sub:GetWidth() or 0, " · " .. SB().CreditsText(item.paid))
 	local text, tone = SB().Badge(item)
 	r.badge:SetBadge(text:upper(), tone)
 	local on = self.board.selected == item.index

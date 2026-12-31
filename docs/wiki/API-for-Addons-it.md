@@ -37,7 +37,7 @@ Non tutti i client hanno gli stessi dati:
 
 Ogni voce del pool ha questi campi:
 
-- `name`: `"Nome-Reame"`, oppure `"Nome-Cognome-Forever"` su WoW Forever, che non ha reami;
+- `name`: `"Nome-Reame"`, oppure `"Nome Cognome-Forever"` (con lo spazio) su WoW Forever, che non ha reami. Lì `GetMember` e `GetCredits` accettano anche `"Nome Cognome"` e `"Nome-Cognome"`; il solo nome dà nil;
 - `faction`, `class` e `role`;
 - `ms1`, `ms2` e `os`: gli id delle spec del gioco. MS1 è la spec principale e MS2 l'off-spec per il loot. OS è la spec che il giocatore vorrebbe giocare;
 - `status`: `"ACTIVE"`, `"TRIAL"` o `"INACTIVE"`;
@@ -63,7 +63,8 @@ Ogni voce del pool ha questi campi:
 local api = FinlandDragonCreditPointsAPI
 if api and api.API_VERSION == 1 then
   api.RegisterCallback("CREDITS_CHANGED", function(event)
-    local mine = api.GetCredits(UnitName("player"))
+    local name, second = UnitFullName("player")   -- il reame, oppure il cognome su WoW Forever
+    local mine = api.GetCredits(second and (name .. "-" .. second) or name)
     -- mine è nil finché questo client non conosce i tuoi crediti
   end)
 end

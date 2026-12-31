@@ -160,6 +160,19 @@ function PublicAPI:Season()
 	return nil
 end
 
+-- The names the API gives: the ledger's, except on a client without realms, where it is the form other addons know (ADR 0014).
+-- Everything below works with the ledger's names; they are changed only in what is given out.
+local function public(name) return ns.Names.Public(name) end
+local function publicList(v)
+	local out = list(v) or {}
+	for i, name in ipairs(out) do out[i] = public(name) end
+	return out
+end
+local function publicEntry(e)
+	if e then e.name, e.twin, e.alts = public(e.name), public(e.twin), publicList(e.alts) end
+	return e
+end
+
 local function poolEntry(m)
 	return {
 		name = m.member, faction = m.faction, class = m.class, role = m.role, ms1 = m.ms1, ms2 = m.ms2, os = m.os,
@@ -171,8 +184,8 @@ local function snapshotEntry(r)
 	return { name = r.m, faction = r.f, class = r.c, role = r.ro, ms1 = r.sp, status = r.st or "ACTIVE", alts = list(r.al) or {} }
 end
 
--- The mains of the season's pool, sorted by name.
-function PublicAPI:Pool()
+-- The mains of the season's pool with the ledger's names, sorted by name.
+local function pool(self)
 	local kind, src = self:Source()
 	local out = {}
 	if kind == "LEDGER" then
@@ -187,16 +200,21 @@ function PublicAPI:Pool()
 	return out
 end
 
+function PublicAPI:Pool()
+	local out = pool(self)
+	for _, e in ipairs(out) do publicEntry(e) end
+	return out
+end
+
 local function fullName(name)
 	if type(name) ~= "string" or name == "" then return nil end
 	return ns.GuildRanks and ns.GuildRanks.FullName(name) or name
 end
 
--- The pool entry of a character (an alt gives its main, with `viaAlt`), or nil.
-function PublicAPI:Member(name)
+local function member(self, name)
 	name = fullName(name)
 	if not name then return nil end
-	for _, e in ipairs(self:Pool()) do
+	for _, e in ipairs(pool(self)) do
 		if e.name == name then return e end
 		for _, a in ipairs(e.alts) do
 			if a == name then
@@ -207,6 +225,9 @@ function PublicAPI:Member(name)
 	end
 	return nil
 end
+
+-- The pool entry of a character (an alt gives its main, with `viaAlt`), or nil.
+function PublicAPI:Member(name) return publicEntry(member(self, name)) end
 
 -- The credits table of the season as the Credits tab builds it, for one faction (nil = both).
 local function creditRows(kind, src, faction)
@@ -227,12 +248,12 @@ end
 function PublicAPI:Credits(name)
 	local kind, src = self:Source()
 	if not kind then return nil end
-	local entry = self:Member(name)
+	local entry = member(self, name)
 	if not entry then return nil end
 	local rows = creditRows(kind, src, entry.faction)
 	for _, r in ipairs(rows) do
 		if r.member == entry.name then
-			return { name = entry.name, credits = r.total, place = r.rank, of = #rows, faction = entry.faction,
+			return { name = public(entry.name), credits = r.total, place = r.rank, of = #rows, faction = entry.faction,
 				viaAlt = entry.viaAlt == true }
 		end
 	end
@@ -240,7 +261,7 @@ function PublicAPI:Credits(name)
 		local s = ledgerSeason(src)
 		local total = s and ns.Ledger.Credits(src, s.id)[entry.name]
 		if total then
-			return { name = entry.name, credits = total, of = #rows, faction = entry.faction, viaAlt = entry.viaAlt == true }
+			return { name = public(entry.name), credits = total, of = #rows, faction = entry.faction, viaAlt = entry.viaAlt == true }
 		end
 	end
 	return nil
@@ -257,7 +278,7 @@ function PublicAPI:CreditList()
 		for _, r in ipairs(rows) do
 			if not seen[r.member] then
 				seen[r.member] = true
-				out[#out + 1] = { name = r.member, credits = r.total, place = r.rank, of = #rows, faction = r.faction }
+				out[#out + 1] = { name = public(r.member), credits = r.total, place = r.rank, of = #rows, faction = r.faction }
 			end
 		end
 	end
@@ -266,7 +287,7 @@ function PublicAPI:CreditList()
 	for _, r in ipairs(all) do
 		if not seen[r.member] then
 			seen[r.member] = true
-			out[#out + 1] = { name = r.member, credits = r.total, place = r.rank, of = #all }
+			out[#out + 1] = { name = public(r.member), credits = r.total, place = r.rank, of = #all }
 		end
 	end
 	return out
@@ -285,7 +306,7 @@ function PublicAPI:Night()
 	return {
 		id = night.id, date = night.date, instanceID = night.instanceID, instance = inst and inst.name or nil,
 		size = night.size, difficulty = night.difficulty, faction = night.faction,
-		raid = list(lists.raid) or {}, bench = list(lists.bench) or {},
+		raid = publicList(lists.raid), bench = publicList(lists.bench),
 	}
 end
 
@@ -454,7 +475,7 @@ end
 -- Every public function works with a dot or a colon: API.GetSeason() and API:GetSeason() give the same.
 local api = {}
 
-local function public(name, fn, fallback)
+local function expose(name, fn, fallback)
 	api[name] = function(...)
 		local args = { ... }
 		local first = 1
@@ -469,19 +490,19 @@ local function public(name, fn, fallback)
 	end
 end
 
-public("IsReady", function(self) return self:IsReady() end, false)
-public("GetVersion", function(self) return self:Version() end, nil)
-public("GetSource", function(self) return (self:Source()) end, nil)
-public("GetSeason", function(self) return self:Season() end, nil)
-public("GetPool", function(self) return self:Pool() end, function() return {} end)
-public("GetMember", function(self, name) return self:Member(name) end, nil)
-public("GetCredits", function(self, name) return self:Credits(name) end, nil)
-public("GetCreditList", function(self) return self:CreditList() end, function() return {} end)
-public("GetNight", function(self) return self:Night() end, nil)
-public("GetRules", function(self) return self:Rules() end, nil)
-public("GetEvents", function(self) return list(self.EVENTS) end, function() return {} end)
-public("RegisterCallback", function(self, event, fn) return self:Register(event, fn) end, nil)
-public("UnregisterCallback", function(self, event, fn) return self:Unregister(event, fn) end, false)
+expose("IsReady", function(self) return self:IsReady() end, false)
+expose("GetVersion", function(self) return self:Version() end, nil)
+expose("GetSource", function(self) return (self:Source()) end, nil)
+expose("GetSeason", function(self) return self:Season() end, nil)
+expose("GetPool", function(self) return self:Pool() end, function() return {} end)
+expose("GetMember", function(self, name) return self:Member(name) end, nil)
+expose("GetCredits", function(self, name) return self:Credits(name) end, nil)
+expose("GetCreditList", function(self) return self:CreditList() end, function() return {} end)
+expose("GetNight", function(self) return self:Night() end, nil)
+expose("GetRules", function(self) return self:Rules() end, nil)
+expose("GetEvents", function(self) return list(self.EVENTS) end, function() return {} end)
+expose("RegisterCallback", function(self, event, fn) return self:Register(event, fn) end, nil)
+expose("UnregisterCallback", function(self, event, fn) return self:Unregister(event, fn) end, false)
 
 -- The table other addons see: the functions and API_VERSION; writes are ignored and the metatable is hidden.
 local proxy = setmetatable({}, {

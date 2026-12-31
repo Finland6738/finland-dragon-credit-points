@@ -386,9 +386,14 @@ for _, locale in ipairs({ "enUS", "itIT" }) do
 end
 
 -- The master looter's window (UI/Windows/MLSession.lua, Loot > Session and Deliver, and the Modify dialog): a boss run from
--- the window's buttons, laid out at every step, at the minimum and the default size, in English and in Italian.
+-- the window's buttons, laid out at every step, at the minimum and the default size, in English and in Italian; with realms,
+-- and without (WoW Forever, ADR 0014) with long names of which three share the first one.
 local ML_REALM = "Camelot"
-local function mlFull(name) return name .. "-" .. ML_REALM end
+local ML_LONG = { Aurel = "Thunderhoof Wintermane", Bryn = "Thunderhoof Winterborn", Corin = "Thunderhoof Oak", Dara = "Dara Stormhammers",
+	Edda = "Eddastormwin Greathammers" }
+local mlNoRealms = false
+local function mlSays(name) return mlNoRealms and ML_LONG[name] or name end   -- the sender as the client writes it
+local function mlFull(name) return mlNoRealms and (ML_LONG[name]:gsub(" ", "-") .. "-Forever") or (name .. "-" .. ML_REALM) end
 local ML_PLAYERS = { "Aurel", "Bryn", "Corin", "Dara" }
 local ML_BOSS = "Creature-0-3-2000-1-11502-0000A1B2C3"
 local function mlLink(id, name) return "|cffa335ee|Hitem:" .. id .. "::::::::70:::::|h[" .. name .. "]|h|r" end
@@ -419,17 +424,19 @@ local function mlBench()
 	function b.respond(name, rs)
 		local s = SC.session
 		if mlFull(name) == mlFull("Dara") then return assert(PS:Respond(rs)) end
-		Mock.chat.Receive("FDCP1", Codec:Encode("SRESP", { s = s.id, i = s.active, r = s.net.rounds[s.active], rs = rs }), "RAID", name)
+		Mock.chat.Receive("FDCP1", Codec:Encode("SRESP", { s = s.id, i = s.active, r = s.net.rounds[s.active], rs = rs }), "RAID", mlSays(name))
 	end
-	function b.roll(name, value) Mock.loot.Roll(name, value, 1, 100) end
+	function b.roll(name, value) Mock.loot.Roll(mlSays(name), value, 1, 100) end
 	return b
 end
 
-for _, locale in ipairs({ "enUS", "itIT" }) do
-	describe("the master looter's window layout in " .. locale, function()
+for _, case in ipairs({ { "enUS" }, { "itIT" }, { "enUS", true }, { "itIT", true } }) do
+	local locale, noRealms = case[1], case[2]
+	describe("the master looter's window layout in " .. locale .. (noRealms and " without realms" or ""), function()
 		before_boot(function(M)
 			setup(locale, 0)(M)
-			M.player.name, M.player.realm = "Dara", ML_REALM
+			mlNoRealms = noRealms or false
+			M.player.name, M.player.realm, M.player.surname = "Dara", noRealms and "" or ML_REALM, noRealms and "Stormhammers" or nil
 			for _, def in ipairs(ML_ITEMS) do
 				M.items.Add{ id = def.id, link = mlLink(def.id, def.name), name = def.name, quality = 4, equipLoc = def.equipLoc,
 					classID = def.classID, subclassID = def.subclassID, level = 70 }
@@ -470,6 +477,15 @@ for _, locale in ipairs({ "enUS", "itIT" }) do
 				local t = W.ui.card.table
 				truthy(t.pos[1].w >= 100, "the candidate column is " .. t.pos[1].w .. " points wide")
 				for i, c in ipairs(t.columns) do truthy(t.pos[i].w >= 40, c.id .. " is " .. t.pos[i].w .. " points wide") end
+				if noRealms then
+					local shown = {}
+					for _, r in ipairs(t:VisibleRows()) do
+						local fs = r.cells[1]
+						truthy(fs:GetStringWidth() <= fs:GetWidth(), fs:GetText() .. " fits in its column")
+						falsy(shown[fs:GetText()], fs:GetText() .. " is shown once")
+						shown[fs:GetText()] = true
+					end
+				end
 				local row = t.rows[1]
 				row.cells[4]:SetText(("Medium upgrade · ilvl +26 "):rep(3))
 				Mock.RunScript(row, "OnEnter")
@@ -489,5 +505,224 @@ for _, locale in ipairs({ "enUS", "itIT" }) do
 				report(found)
 			end)
 		end
+	end)
+end
+
+-- The windows that list players, on a client without realms (ADR 0014): forty members with names as long as the game allows,
+-- in groups that share the first name and the start of the surname. A name never runs over what is next to it or out of its
+-- column, and no two rows show the same one. (Only the names are checked here: what else is on these pages is not.)
+local FIRST = { "Thunderhoofs", "Stormbringer", "Ánduíniëllar", "Wildhammerer" }
+local LAST = { "Wintermantle", "Winterhammer", "Oak", "Bell", "Greathammers", "Greatmantles", "Moor", "Moorlandaise", "Ashenvalleys", "Ash" }
+local CLASSES = { "WARRIOR", "PRIEST", "MAGE", "HUNTER" }
+local SPECS = { 73, 257, 64, 253 }
+local DPS = "DAMAGER"
+
+local function crowd()
+	local out = {}
+	for i, first in ipairs(FIRST) do
+		for _, last in ipairs(LAST) do out[#out + 1] = { name = first .. " " .. last, class = CLASSES[i], ms1 = SPECS[i] } end
+	end
+	return out
+end
+
+-- What is wrong with the names under `pane`: a text of one name over another text or button, or wider than its column.
+local function nameProblems(pane, where)
+	local out, items = {}, content(pane)
+	local function isName(w)
+		if w._type ~= "FontString" or #w._text > 40 then return false end
+		for _, last in ipairs(LAST) do if w._text:find(" " .. last, 1, true) then return true end end
+		return w._text:find("^%S+… %S+…") ~= nil
+	end
+	local seen = 0
+	for _, a in ipairs(items) do
+		if a._type == "FontString" and a._text:find("-Forever", 1, true) then out[#out + 1] = where .. ": the ledger's form in " .. describeWidget(a) end
+		if isName(a) then
+			seen = seen + 1
+			if a:IsTruncated() then out[#out + 1] = where .. ": " .. describeWidget(a) .. " is cut by its column" end
+			for _, b in ipairs(items) do
+				if a ~= b and not ancestor(b, a) and rect(a) and rect(b) and overlap(rect(a), rect(b)) then
+					out[#out + 1] = where .. ": " .. describeWidget(a) .. " overlaps " .. describeWidget(b)
+				end
+			end
+		end
+	end
+	return out, seen
+end
+
+local function twice(texts, where)
+	local out, shown = {}, {}
+	for _, text in ipairs(texts) do
+		if shown[text] then out[#out + 1] = where .. ": two rows show " .. text end
+		shown[text] = true
+	end
+	if #texts < 3 then out[#out + 1] = where .. ": only " .. #texts .. " names" end
+	return out
+end
+local function textsOf(rows, get)
+	local out = {}
+	for _, r in ipairs(rows) do if r:IsShown() then out[#out + 1] = get(r):GetText() end end
+	return out
+end
+
+local function guildEvening()
+	Mock.Advance(20)
+	assert(FDCP.SeasonController:Open({ confirmed = true, label = "Forever 1", instances = { { id = 409, size = 40 } } }))
+	local raid = {}
+	for i, p in ipairs(crowd()) do
+		assert(FDCP.RosterController:AddMember(p.name, { class = p.class, ms1 = p.ms1 }))
+		if i % 2 == 0 then raid[#raid + 1] = { name = p.name, inGuild = true } end
+	end
+	Mock.encounter.Set({ instance = { name = "Molten Core", type = "raid", difficultyID = 14, difficultyName = "Normal",
+		maxPlayers = 40, instanceID = 409 } })
+	Mock.group.Set({ raid = true, members = raid })
+	Mock.Advance(3)
+	local night = assert(FDCP.NightController:Open({}))
+	local L = FDCP.NightController:Ledger()
+	for i, p in ipairs(raid) do
+		assert(FDCP.Ledger.Append(L, { author = FDCP.GuildRanks.Me(), ts = Mock.serverTime or 100 + i, season = FDCP.NightController:Season().id, type = "ITEM_AWARDED",
+			payload = { night = night.id, target = "member", member = FDCP.Compat.FullName(p.name), item = 19500 + i, cost = 2, reasons = { "ONLY_CANDIDATE" }, flags = {} } }))
+	end
+	return night
+end
+
+for _, locale in ipairs({ "enUS", "itIT" }) do
+	describe("the lists of players without realms in " .. locale, function()
+		before_boot(function(M)
+			setup(locale, 0)(M)
+			M.player.realm, M.player.surname = "", "Wintermantle"
+			local members = {}
+			for i, p in ipairs(crowd()) do members[i] = { name = p.name, rank = 3, class = p.class } end
+			M.guild.Set({ name = "Keepers", ranks = RANKS, myRank = 0, members = members })
+		end)
+
+		for _, size in ipairs({ "min", "default" }) do
+			it("show whole or shortened names that differ and fit, at the " .. size .. " size", function()
+				guildEvening()
+				local MW = FDCP.MainWindow
+				local found = {}
+				local function add(list) for _, p in ipairs(list) do found[#found + 1] = p end end
+				local function rowsDiffer(rows, get, where) add(twice(textsOf(rows, get), locale .. " " .. size .. " " .. where)) end
+				local function name(r) return r.name end
+				local function visit(tab, sub)
+					MW:Open(tab)
+					MW.frame:SetSize(SIZES[size][1], SIZES[size][2])
+					local win = ({ roster = FDCP.RosterWindow, history = FDCP.HistoryWindow, credits = FDCP.CreditsWindow, loot = FDCP.MLSession })[tab]
+					if sub then win.root.sub:Select(sub) end
+					sized(MW.frame)
+					win:Refresh()
+					Mock.FinishAnimations()
+					local where = ("%s %s %s/%s"):format(locale, size, tab, sub or "")
+					local list, seen = nameProblems(win.root, where)
+					add(list)
+					truthy(seen > 2, where .. " shows names")
+				end
+				visit("credits")
+				rowsDiffer(FDCP.CreditsWindow.root.cards[FDCP.CreditsWindow.root.openId].table:VisibleRows(), function(r) return r.cells[2] end, "credits")
+				visit("roster", "pool")
+				rowsDiffer(FDCP.RosterWindow.pool.cards[DPS].rows, name, "pool")
+				-- a shortened name is whole in the tooltip
+				for _, r in ipairs(FDCP.RosterWindow.pool.cards[DPS].rows) do
+					Mock.RunScript(r, "OnEnter")
+					eq(GameTooltip:IsShown() and GameTooltip:GetText() or nil, r.name.wholeName)
+					Mock.RunScript(r, "OnLeave")
+					falsy(GameTooltip:IsShown())
+				end
+				visit("roster", "night")
+				rowsDiffer(FDCP.NightsWindow.root.cols.raid.rows, name, "night")
+				visit("roster", "addon")
+				rowsDiffer(FDCP.AddonPanel.root.rows, name, "addon")
+				visit("history", "log")
+				visit("history", "nights")
+				local h = FDCP.HistoryWindow.nights
+				truthy(inside(rect(h.raid), rect(h.detail)), "the names are inside the card")
+				truthy(rect(h.drops).t <= rect(h.bench).b, "what dropped starts under the names")
+				truthy(h.drops:GetHeight() >= 28 + 3 * 26, "room for three rows of what dropped")
+				rowsDiffer(h.drops:VisibleRows(), function(r) return r.cells[2] end, "drops")
+				visit("loot", "council")
+				rowsDiffer(FDCP.CouncilWindow.awards.table:VisibleRows(), function(r) return r.cells[2] end, "awards")
+				report(found)
+			end)
+		end
+
+		it("keep long lines of names away from the buttons, whole in the tooltip", function()
+			guildEvening()
+			local MW, RW, NW = FDCP.MainWindow, FDCP.RosterWindow, FDCP.NightsWindow
+			local everybody, bench = {}, {}
+			for i, p in ipairs(crowd()) do
+				everybody[i] = { name = FDCP.Compat.FullName(p.name), class = p.class }
+				if i <= 12 then bench[i] = everybody[i].name end
+			end
+			-- the tooltip of a line: the hit frame over it is the one with the same place
+			local function tipOf(parent, fs)
+				for _, c in ipairs(parent._children) do
+					local a, b = rect(c), rect(fs)
+					if a and c._type == "Frame" and inside(a, b) and inside(b, a) then
+						Mock.RunScript(c, "OnEnter")
+						local text = GameTooltip:IsShown() and GameTooltip:GetText() or nil
+						Mock.RunScript(c, "OnLeave")
+						return text
+					end
+				end
+			end
+			MW:Open("roster")
+			MW.frame:SetSize(SIZES.min[1], SIZES.min[2]); sized(MW.frame)
+
+			-- "Add the raid group" with forty names
+			RW.root.sub:Select("pool")
+			FDCP.RosterController.RaidMissing = function() return everybody end
+			RW:OnAddRaid()
+			local d = FDCP.RosterForms.confirm
+			Mock.FinishAnimations()
+			contains(d.body:GetText(), "Wildhammerer Winterhammer")
+			truthy(rect(d.body).b >= rect(d.ok).t, "the names end above the buttons")
+			truthy(inside(rect(d.ok), rect(d.card)))
+			d:Close()
+
+			-- the members without a declaration
+			local names = {}
+			for i = 1, 12 do names[i] = FDCP.Names.Display(everybody[i].name) end
+			local text = table.concat(names, ", ")
+			RW.pool.inbox:Show()
+			RW.pool.inbox.undeclared:SetText(text)
+			truthy(inside(rect(RW.pool.inbox.undeclared), rect(RW.pool.inbox)), "inside the card")
+			eq(tipOf(RW.pool.inbox, RW.pool.inbox.undeclared), text)
+
+			-- the proposed bench and the proposed penalties, with and without an open night
+			FDCP.NightController.ProposeBench = function() return { bench = bench } end
+			RW.root.sub:Select("night")
+			for _, open in ipairs({ true, false }) do
+				if not open then
+					assert(FDCP.NightController:Close())
+					FDCP.NightController.AbsenceProposal = function()
+						local e = {}
+						for i, n in ipairs(bench) do e[i] = { member = n, cause = "NO_SHOW" } end
+						return { entries = e, amount = 1 }
+					end
+				end
+				NW:OnPropose()
+				local root = NW.root
+				for _, fs in ipairs(open and { root.message } or { root.message, root.absence }) do
+					truthy((fs:GetText() or ""):find("Thunderhoofs Wintermantle", 1, true), "the line has the names")
+					truthy(inside(rect(fs), rect(root)), "the line is inside the page")
+					for _, b in ipairs({ "open", "close", "propose", "apply", "confirmAbsence", "selfBench" }) do
+						if root[b]:IsShown() then falsy(overlap(rect(fs), rect(root[b])), "over the button " .. b) end
+					end
+					eq(tipOf(root, fs), fs:GetText())
+				end
+			end
+
+			-- a line of the council's audit
+			MW:Open("loot")
+			FDCP.MLSession.root.sub:Select("council")
+			FDCP.CouncilWindow:SelectView("audit")
+			local audit = FDCP.CouncilWindow.audit.table
+			audit:SetData({ { text = text } })
+			local row = audit:VisibleRows()[1]
+			Mock.RunScript(row, "OnEnter")
+			eq(GameTooltip:GetText(), text)
+			Mock.RunScript(row, "OnLeave")
+			falsy(GameTooltip:IsShown())
+			eq(#Mock.errors, 0)
+		end)
 	end)
 end
