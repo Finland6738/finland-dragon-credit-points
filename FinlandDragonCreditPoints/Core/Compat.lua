@@ -196,8 +196,11 @@ function Compat.NormalizeRealm(realm)
 end
 
 -- Normalized realm name (no spaces), falling back to GetRealmName without spaces. nil when the client has no realm.
+local realmSeen = false   -- the client gave a realm in this session: it is not a client without realms
 function Player.Realm()
-	return str((first("GetNormalizedRealmName"))) or Compat.NormalizeRealm((first("GetRealmName")))
+	local realm = str((first("GetNormalizedRealmName"))) or Compat.NormalizeRealm((first("GetRealmName")))
+	realmSeen = realmSeen or realm ~= nil
+	return realm
 end
 
 -- The surname of a WoW Forever character: the second result of UnitFullName on a client without realms (with a realm that
@@ -206,6 +209,69 @@ function Player.Surname()
 	if Player.Realm() then return nil end
 	local values = all("UnitFullName", "player")
 	return values and str(values[2]) or nil
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- The names of players as the ledger writes them (ADR 0014)
+---------------------------------------------------------------------------------------------------------------------
+-- With realms: "Name-Realm", the realm normalized. On a client without realms (WoW Forever): "Name-Surname-Forever". Only
+-- this section knows the form; the rest of the addon asks FullName, and WhisperName before a name goes back to the game.
+Compat.NO_REALM = "Forever"   -- the place of the realm on a client without realms, as in the guild key and in Prestige
+
+-- true on a client without realms. Certain only once the player is in the world: before, a realm may still come. A client
+-- that gave a realm and does not give it for a moment is not one.
+function Compat.NoRealms()
+	return Player.Realm() == nil and not realmSeen and ns.Config ~= nil and ns.Config.inWorld == true
+end
+
+-- The first name and the surname of "Name Surname", "Name-Surname" and both with something after another hyphen
+-- ("-Forever", or a realm added by the client). nil without a surname.
+local function splitSurname(name)
+	local first, surname = name:match("^([^%s%-]+)[%s%-]+([^%-]+)")
+	surname = surname and surname:match("^(.-)%s*$")
+	if not first or surname == "" or surname == Compat.NO_REALM then return nil end   -- "Aurel-Forever" has no surname
+	return first, surname
+end
+
+-- The name as the ledger writes it, nil for anything that is not a name. With realms a name without one gets the player's.
+-- Without realms a bare first name gives nil: others may have it, and it is not guessed whose it is. While it is not known
+-- yet whether the client has realms, nil too.
+function Compat.FullName(name)
+	if type(name) ~= "string" or name == "" then return nil end
+	local own = Player.Realm()
+	if not own and not realmSeen then
+		if not Compat.NoRealms() then return nil end
+		local first, surname = splitSurname(name)
+		return first and (first .. "-" .. surname .. "-" .. Compat.NO_REALM) or nil
+	end
+	local base, realm = name:match("^([^%-]+)%-(.+)$")
+	if not base then return own and (name .. "-" .. own) or nil end
+	realm = Compat.NormalizeRealm(realm)
+	return realm and (base .. "-" .. realm) or nil
+end
+
+-- The player's own name as the ledger writes it, nil when the client does not say yet (or gives no surname on Forever).
+function Player.FullName()
+	local name = Player.Name()
+	if not name then return nil end
+	local surname = Compat.NoRealms() and Player.Surname()
+	return Compat.FullName(surname and (name .. " " .. surname) or name)
+end
+
+-- The spelling for a whisper: without realms "Name Surname", as the client writes the sender of a message (seen in the
+-- game); that a whisper reaches this spelling is [verify]. With realms the name as it is.
+function Compat.WhisperName(name)
+	if type(name) ~= "string" or not Compat.NoRealms() then return name end
+	local first, surname = splitSurname(name)
+	return first and (first .. " " .. surname) or name
+end
+
+-- Every spelling of a name on a client without realms (the report removes them all); an empty list with realms.
+function Compat.NameSpellings(name)
+	if type(name) ~= "string" or not Compat.NoRealms() then return {} end
+	local first, surname = splitSurname(name)
+	if not first then return {} end
+	return { first .. "-" .. surname .. "-" .. Compat.NO_REALM, first .. " " .. surname, first .. "-" .. surname, first }
 end
 
 function Player.GUID()
@@ -335,20 +401,27 @@ function Guild.Roster()
 	return rows
 end
 
-local function shortName(name)
+-- What two spellings of one member have in common, in lower case: with realms the name without the realm; without realms
+-- name and surname, because two members may share the first name (nil for a bare first name: it is nobody's for sure).
+local function memberKey(name)
+	if not Player.Realm() and not realmSeen then
+		local full = Compat.FullName(name)
+		return full and full:lower() or nil
+	end
 	return ((name:match("^[^%-]+") or name):lower())
 end
 
--- The rank index (0 = Guild Master) of the roster member called `name` ("Name" or "Name-Realm", compared without the
--- realm and the case), or nil while the roster is not loaded or has no such member. Permissions read ranks from here,
--- never from a message.
+-- The rank index (0 = Guild Master) of the roster member called `name` (with realms "Name" or "Name-Realm", compared
+-- without the realm and the case; without realms name and surname in any spelling), or nil while the roster is not loaded
+-- or has no such member. Permissions read ranks from here, never from a message.
 function Guild.MemberRankIndex(name)
 	if type(name) ~= "string" or name == "" or not Guild.InGuild() then return nil end
-	local want = shortName(name)
+	local want = memberKey(name)
+	if not want then return nil end
 	local total = min((Guild.RosterCount()), Guild.MAX_ROSTER)
 	for i = 1, total do
 		local row = Guild.RosterRow(i)
-		if row and shortName(row.name) == want then return row.rankIndex end
+		if row and memberKey(row.name) == want then return row.rankIndex end
 	end
 	return nil
 end
@@ -444,7 +517,14 @@ function Group.Member(unit)
 	local guid = str((first("UnitGUID", unit)))
 	local values = readable("UnitName", unit)
 	local name = values and str(values[1]) or nil
-	if name and values and str(values[2]) then name = name .. "-" .. values[2] end
+	if name and values and str(values[2]) then
+		name = name .. "-" .. values[2]
+	elseif name and Compat.NoRealms() and not Compat.FullName(name) then
+		-- the first name alone: UnitFullName is where the surname was seen in the game, for the player
+		local full = readable("UnitFullName", unit)
+		if guid and guid == Player.GUID() then name = Player.FullName() or name
+		elseif full and str(full[2]) then name = name .. "-" .. full[2] end
+	end
 	local isIn, state = first("UnitIsInMyGuild", unit)
 	local inGuild = nil
 	if state == AVAILABLE then inGuild = isIn and true or false end
@@ -464,7 +544,11 @@ end
 function Group.RaidRosterRow(i)
 	local values = readable("GetRaidRosterInfo", i)
 	if not values or not str(values[1]) then return nil end
-	return { name = values[1], rank = num(values[2]), subgroup = num(values[3]), level = num(values[4]), classFile = str(values[6]),
+	local name = values[1]
+	if Compat.NoRealms() and not Compat.FullName(name) then   -- the first name alone: the unit may give the surname too
+		name = Group.Member("raid" .. i).name or name
+	end
+	return { name = name, rank = num(values[2]), subgroup = num(values[3]), level = num(values[4]), classFile = str(values[6]),
 		zone = str(values[7]), online = values[8] and true or false, isDead = values[9] and true or false,
 		isML = values[11] == true }
 end
@@ -585,8 +669,10 @@ function Chat.RestrictionAny()
 	return nil
 end
 
--- Writes `text` to a chat channel ("RAID", "WHISPER" with a target). true, or false and the state of the call.
+-- Writes `text` to a chat channel ("RAID", "WHISPER" with a target, a name as the ledger writes it). true, or false and
+-- the state of the call.
 function Chat.Send(text, chatType, target)
+	if chatType == "WHISPER" then target = Compat.WhisperName(target) end
 	local state = Compat.Call("C_ChatInfo.SendChatMessage", text, chatType, nil, target)
 	return state == AVAILABLE, state
 end

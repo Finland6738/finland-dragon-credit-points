@@ -83,7 +83,7 @@ end
 
 -- The guild key "<realm>/<guild>", or nil when the player has no guild (or the game does not say which one yet).
 -- Nothing saved is ever moved, merged or deleted here: this only chooses the key under which the guild's data is.
-Config.NO_REALM = "Forever"   -- the realm of the key on a client without realms (WoW Forever), as in Azeroth Accord
+Config.NO_REALM = ns.Compat and ns.Compat.NO_REALM or "Forever"   -- the realm of the key on a client without realms (WoW Forever), as in Azeroth Accord
 Config.inWorld = false        -- PLAYER_ENTERING_WORLD was seen: a realm still missing is not a late answer of the login
 
 -- The realm and the guild of a key; nil for anything else.

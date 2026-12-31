@@ -29,19 +29,15 @@ GuildRanks.RETRY = 15     -- seconds between roster requests until the first ros
 
 local function C() return ns.Compat end
 
--- "Name-Realm" with the realm written without spaces, dashes or apostrophes (as GetNormalizedRealmName does); a name
--- without a realm gets the player's realm. nil for anything that is not a name.
+-- A name as the ledger writes it: "Name-Realm", or "Name-Surname-Forever" on a client without realms (Compat.FullName, ADR
+-- 0014). nil for anything that is not a name. "Name-Realm" in the comments of the addon means this form.
 function GuildRanks.FullName(name)
-	if type(name) ~= "string" or name == "" then return nil end
-	local base, realm = name:match("^([^%-]+)%-(.+)$")
-	if not base then base, realm = name, C().Player.Realm() end
-	if not realm or realm == "" then return nil end
-	return base .. "-" .. (realm:gsub("[%s%-']", ""))
+	return C().FullName(name)
 end
 
--- The player as "Name-Realm", nil when the client does not say yet.
+-- The player in that form, nil when the client does not say yet.
 function GuildRanks.Me()
-	return GuildRanks.FullName(C().Player.Name())
+	return C().Player.FullName()
 end
 
 -- True when the player leads the guild: the player's rank index is 0 (GetGuildInfo), or IsGuildLeader says so when the
@@ -65,7 +61,7 @@ function GuildRanks.SelfIsOfficer()
 	return G.IsOfficer() or G.CanEditOfficerNote()
 end
 
--- The rank index of a member ("Name" or "Name-Realm"), nil while the roster is not loaded or without that member.
+-- The rank index of a member (Compat.Guild.MemberRankIndex), nil while the roster is not loaded or without that member.
 function GuildRanks.RankOf(name)
 	return C().Guild.MemberRankIndex(name)
 end

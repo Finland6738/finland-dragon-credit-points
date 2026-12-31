@@ -1,8 +1,8 @@
 # AzerothLib in-game checklist / Checklist in gioco di AzerothLib
 
-This is the owner's check of the move to the shared library ([ADR 0013](../adr/0013-which-modules-of-azerothlib.md)) in the real WoW: Forever client: loading, saved data, timers and messages. It takes about fifteen minutes alone, and a second player for section 3. A session cannot run the game, so every item is **not verified** until the owner ticks it.
+This is the owner's check of the move to the shared library ([ADR 0013](../adr/0013-which-modules-of-azerothlib.md)) in the real WoW: Forever client: loading, saved data, timers, messages and the names of players. It takes about fifteen minutes alone, and a second player for sections 3 and 4. A session cannot run the game, so every item is **not verified** until the owner ticks it.
 
-Questa è la verifica del proprietario del passaggio alla libreria condivisa ([ADR 0013](../adr/0013-which-modules-of-azerothlib.md)) nel client reale di WoW: Forever: avvio, dati salvati, timer e messaggi. Richiede circa quindici minuti da soli, e un secondo giocatore per la sezione 3. Una sessione non può avviare il gioco, quindi ogni voce è **non verificata** finché il proprietario non la spunta.
+Questa è la verifica del proprietario del passaggio alla libreria condivisa ([ADR 0013](../adr/0013-which-modules-of-azerothlib.md)) nel client reale di WoW: Forever: avvio, dati salvati, timer, messaggi e nomi dei giocatori. Richiede circa quindici minuti da soli, e un secondo giocatore per le sezioni 3 e 4. Una sessione non può avviare il gioco, quindi ogni voce è **non verificata** finché il proprietario non la spunta.
 
 > Status / Stato: **checklist ready, owner run pending** / **checklist pronta, esecuzione del proprietario in attesa**.
 
@@ -49,9 +49,20 @@ You need a raid group of two, both with the addon. / Serve un gruppo raid di due
 | 3.3 | `/reload` in the raid, wait twenty seconds, `/fdcp debug`. / `/reload` in raid, aspetta venti secondi, `/fdcp debug`. | No error; `sent` raid is 1 or more again. / Nessun errore; `inviati` raid è di nuovo 1 o più. |
 | 3.4 | Stay in the raid for a few minutes, enter and leave a dungeon or a raid instance. / Resta in raid qualche minuto, entra ed esci da un'istanza. | No error, and `queued` goes back to 0 outside a fight. / Nessun errore, e `in coda` torna a 0 fuori dal combattimento. |
 
-## 4. What cannot be tried yet / Cosa non si può ancora provare
+## 4. Names on WoW Forever / Nomi su WoW Forever
 
-On WoW Forever there is no realm, so the addon does not open a season or write credits yet (the known limit of 1.0.5). For this reason the loot of a boss, the credits table and the officers' sync, which send the long messages, cannot be tried with this list: the new order of the messages stays not verified in the game. / Su WoW Forever il reame non c'è, quindi l'addon non apre ancora una season e non scrive crediti (il limite noto della 1.0.5). Per questo il loot di un boss, la tabella dei crediti e la sincronizzazione fra officer, che mandano i messaggi lunghi, non si possono provare con questa lista: il nuovo ordine dei messaggi resta non verificato in gioco.
+There a player is written `Name-Surname-Forever` ([ADR 0014](../adr/0014-names-of-players-without-realms.md)). Use a test guild or a season you can close: what you write stays in the ledger. The windows show the first name only. / Lì un giocatore si scrive `Nome-Cognome-Forever`. Usa una gilda di prova o una season che puoi chiudere: quello che scrivi resta nel registro. Le finestre mostrano solo il nome.
+
+| # | Check / Verifica | Expected / Atteso |
+|---|---|---|
+| 4.1 | As Guild Master or officer, open a season, then `/reload`. / Da Guild Master o officer, apri una season, poi `/reload`. | It opens, and is still open after. / Si apre, ed è ancora aperta dopo. |
+| 4.2 | **Roster**: add yourself and a guildmate. / **Roster**: aggiungi te e un compagno di gilda. | Both are in the pool, no error. / Entrambi nel pool, nessun errore. |
+| 4.3 | In a raid group of two, open the **Roster › Addon** page. / In un gruppo raid di due, apri la pagina **Roster › Addon**. | Both are listed, with the addon version of each. / Ci sono entrambi, con la versione dell'addon di ciascuno. |
+| 4.4 | Two officers with the addon in the guild: one adds a member, the other waits two minutes. / Due officer con l'addon in gilda: uno aggiunge un membro, l'altro aspetta due minuti. | The other sees the member. / L'altro vede il membro. |
+| 4.5 | In 4.3 and 4.4 look at the chat for yellow lines "No player named … is currently playing". / In 4.3 e 4.4 guarda in chat se compaiono righe gialle "nessun giocatore con quel nome". | None. If there is one, write whether the name in it has a space or a hyphen. / Nessuna. Se c'è, annota se il nome ha lo spazio o il trattino. |
+| 4.6 | In a raid with loot: open a roll, answer and roll, both players. / In raid con un loot: apri un roll, rispondete e rollate entrambi. | Both rolls are in the master looter's window, each beside its player. / I due roll sono nella finestra del master looter, ognuno accanto al suo giocatore. |
+| 4.7 | Confirm the award and hand the item over. / Conferma l'assegnazione e consegna l'oggetto. | The item is marked as received and the winner has the credits. / L'oggetto risulta ricevuto e il vincitore ha i crediti. |
+| 4.8 | Repeat 4.3 inside a dungeon or raid instance. / Ripeti 4.3 dentro un'istanza. | The same two players, no one listed twice. / Gli stessi due giocatori, nessuno due volte. |
 
 ## 5. Report / Segnalazione
 

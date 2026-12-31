@@ -97,7 +97,14 @@ function CS:IsMember(name, anywhere)
 	local rank = ps and ps:Can("council.member", name) == true or false
 	local present = true
 	if not anywhere then present = self:IsPresent(name) end
-	return ns.Council.IsMember(self:Rules(), { name = name, rank = rank, present = present })
+	-- the list is typed by hand ("Aurel Bell"): it is compared in the form of the ledger
+	local council, listed = {}, {}
+	for k, v in pairs(self:Rules()) do council[k] = v end
+	if type(council.members) == "table" then
+		for i, typed in ipairs(council.members) do listed[i] = fullName(typed) end
+		council.members = listed
+	end
+	return ns.Council.IsMember(council, { name = name, rank = rank, present = present })
 end
 
 ---------------------------------------------------------------------------------------------------------------------

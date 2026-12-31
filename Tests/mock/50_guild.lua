@@ -185,7 +185,11 @@ end
 function GetGuildRosterInfo(index)
 	local m = guild.name and not guild.loading and rosterAt(index)
 	if not m then return nil end
-	return m.name, guild.ranks[m.rank], m.rank, m.level, CLASS_NAMES[m.class] or m.class, m.zone, m.note, m.officerNote,
+	local name = m.name
+	local p = Mock.world and Mock.world.player
+	-- (ADR 0014) without realms the roster writes "Name Surname" (Azeroth Accord, SPEC-02 §1.1), the player's own row too
+	if p and p.realm == "" and p.surname and name == p.name then name = name .. " " .. p.surname end
+	return name, guild.ranks[m.rank], m.rank, m.level, CLASS_NAMES[m.class] or m.class, m.zone, m.note, m.officerNote,
 		m.online, 0, m.class, 0, 0, false, false, 4, m.guid
 end
 

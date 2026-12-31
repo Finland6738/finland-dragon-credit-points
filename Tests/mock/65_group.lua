@@ -31,7 +31,7 @@ function group.Set(config)
 	for i, m in ipairs(config.members or {}) do
 		group.members[i] = { name = m.name or ("Member" .. i), guid = m.guid or string.format("Player-1-%08X", 0x2000 + i),
 			inGuild = m.inGuild == true, class = m.class or "WARRIOR", level = m.level or 60, subgroup = m.subgroup or 1,
-			realm = m.realm, online = m.online ~= false, raidRank = m.raidRank, isML = m.isML == true }
+			realm = m.realm, surname = m.surname, online = m.online ~= false, raidRank = m.raidRank, isML = m.isML == true }
 	end
 	Mock.Fire("GROUP_ROSTER_UPDATE")
 end
@@ -82,6 +82,18 @@ function UnitName(unit)
 		return m.name, m.realm
 	end
 	return playerName(unit)
+end
+
+-- (ADR 0014) a member with surname = gives it here alone, as the client of Forever may do: UnitName has the first name only.
+local playerFullName = UnitFullName
+function UnitFullName(unit)
+	local m = memberOf(unit)
+	if m == "player" then return playerFullName("player") end
+	if m then
+		if group.secretGUIDs then return Mock.SECRET, nil end
+		return m.name, m.surname or m.realm
+	end
+	return playerFullName(unit)
 end
 
 function UnitExists(unit)

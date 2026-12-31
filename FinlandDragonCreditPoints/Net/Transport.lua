@@ -161,6 +161,7 @@ end
 -- this function.
 function Transport.wire(prio, text, dist, target, done)
 	if not Transport.registered then return done("noprefix") end   -- Comm raises for a prefix it does not have
+	if dist == "WHISPER" then target = compat().WhisperName(target) end   -- the queue keeps the ledger's form (ADR 0014)
 	Comm:Send(Transport.PREFIX, text, dist, target, prio, done)
 end
 
@@ -569,7 +570,7 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 
 -- true when `sender` is this character, as the client gives it: "Name", "Name-Realm" or, on a client without realms (WoW
--- Forever), "Name Surname" and "Name-Surname".
+-- Forever), "Name Surname" and "Name-Surname", also with a realm the client may add in an instance.
 function Transport.IsSelf(sender)
 	if type(sender) ~= "string" then return false end
 	local P = compat().Player
@@ -577,7 +578,11 @@ function Transport.IsSelf(sender)
 	if not me then return false end
 	if sender == me then return true end
 	local surname = P.Surname()
-	if surname then return sender == me .. " " .. surname or sender == me .. "-" .. surname end
+	if surname then
+		if sender == me .. " " .. surname or sender == me .. "-" .. surname then return true end
+		local full = compat().FullName(sender)
+		return full ~= nil and full == P.FullName()
+	end
 	local name, realm = sender:match("^([^%-]+)%-?(.*)$")
 	return name == me and (realm == "" or realm == P.Realm())
 end

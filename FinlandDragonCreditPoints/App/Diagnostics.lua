@@ -70,6 +70,10 @@ local function knownNames()
 	local names, seen = {}, {}
 	local function add(n)
 		if type(n) ~= "string" or #n < 2 or seen[n] then return end
+		for _, form in ipairs(ns.Compat and ns.Compat.NameSpellings(n) or {}) do   -- a client without realms
+			if #form >= 2 and not seen[form] then seen[form] = true; names[#names + 1] = form end
+		end
+		if seen[n] then return end
 		seen[n] = true
 		names[#names + 1] = n
 		local short = n:match("^([^%-]+)%-")

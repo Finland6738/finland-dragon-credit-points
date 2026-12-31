@@ -40,7 +40,8 @@ RosterController.mine = nil         -- the player's own request when there is no
 local function emit(event, ...) if ns.Bus then ns.Bus:Emit(event, ...) end end
 local function now() return ns.Compat.ServerTime() end
 local function NC() return ns.NightController end
-local function fullName(name) return ns.GuildRanks and ns.GuildRanks.FullName(name) or name end
+-- nil for a name the ledger cannot write (a first name alone without realms, ADR 0014): it must never become a member.
+local function fullName(name) return ns.GuildRanks and ns.GuildRanks.FullName(name) or nil end
 
 function RosterController:Ledger() return NC() and NC():Ledger() or nil end
 function RosterController:Me() return NC() and NC():Me() or nil end

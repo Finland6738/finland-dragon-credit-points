@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- **On WoW Forever the addon can write credits and sync.** Players there have no realm, so 1.0.5 had no name to write in the ledger. A player is now `Name-Surname-Forever`, for example `Aurel-Bell-Forever` ([ADR 0014](docs/adr/0014-names-of-players-without-realms.md)). With realms names stay as they were. Tried only against the simulated client, not seen in the game.
+  - Two players with the same first name are two players, each with their own credits and guild rank. The windows, the chat messages and the exports show the first name only, so there they look the same.
+  - Whispers go to `Aurel Bell`. Which spelling the game accepts is not verified.
+  - A first name alone is not accepted as a player there. In a command and in a legendary project's queue write `Aurel-Bell`.
+  - Known limit: Azeroth Accord does not recognise the names it gets from this addon there yet (its list of who has not declared for the season shows everybody). Details in the ADR.
+- The council's list of names in the rules also works with names typed without a realm, or as `Aurel Bell` on WoW Forever. Before, such a name matched nobody.
+
 ### Changed
 
 - **The full test suite is the owner's choice** (repository only, nothing changes in the addon; [ADR 0001](docs/adr/0001-git-flow-and-automated-shipping.md)): sessions run the test files their change touches and ask once whether to run them all, without waiting: no answer means no. `tools/ship_step.py` takes the answer as `--suite` or `--no-suite`.

@@ -37,7 +37,7 @@ Non tutti i client hanno gli stessi dati:
 
 Ogni voce del pool ha questi campi:
 
-- `name`: `"Nome-Reame"`;
+- `name`: `"Nome-Reame"`, oppure `"Nome-Cognome-Forever"` su WoW Forever, che non ha reami;
 - `faction`, `class` e `role`;
 - `ms1`, `ms2` e `os`: gli id delle spec del gioco. MS1 è la spec principale e MS2 l'off-spec per il loot. OS è la spec che il giocatore vorrebbe giocare;
 - `status`: `"ACTIVE"`, `"TRIAL"` o `"INACTIVE"`;

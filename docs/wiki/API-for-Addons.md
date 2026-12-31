@@ -37,7 +37,7 @@ Not every client holds the same data:
 
 Each entry of the pool has these fields:
 
-- `name`: `"Name-Realm"`;
+- `name`: `"Name-Realm"`, or `"Name-Surname-Forever"` on WoW Forever, which has no realms;
 - `faction`, `class` and `role`;
 - `ms1`, `ms2` and `os`: game spec ids. MS1 is the main spec and MS2 the off-spec used for loot. OS is the spec the player would like to play;
 - `status`: `"ACTIVE"`, `"TRIAL"` or `"INACTIVE"`;
