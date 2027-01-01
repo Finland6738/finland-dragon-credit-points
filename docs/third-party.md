@@ -51,7 +51,7 @@ when the client has it (read from the game at run time) and a generated cover ot
 Ace3 (Release-r1403), LibDataBroker-1.1 (v1.1.4) and LibDBIcon-1.0 (v8.0.4) are embedded by the packager from the
 versions pinned in `.pkgmeta`; each is a whole repository at a tag and keeps its own licence file inside its folder.
 
-[AzerothLib](https://github.com/Finland6738/azeroth-lib) (v0.7.1, Copyright (c) 2026 Finland6738) is embedded in the
+[AzerothLib](https://github.com/Finland6738/azeroth-lib) (v1.0.0, Copyright (c) 2026 Finland6738) is embedded in the
 same way under the **MIT licence**, whose text ships as `Libs/AzerothLib/LICENSE`. MIT code may be part of a GPL-3.0 addon.
 Its modules Bus, Comm, Store and Timers are used unmodified ([ADR 0012](adr/0012-network-base-from-a-shared-library.md)); the others
 are in the folder and are not loaded ([ADR 0013](adr/0013-which-modules-of-azerothlib.md)).
