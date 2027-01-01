@@ -16,7 +16,7 @@ externals:
     tag: v8.0.4
   FinlandDragonCreditPoints/Libs/AzerothLib:
     url: https://github.com/Finland6738/azeroth-lib
-    tag: v0.6.0
+    tag: v0.7.1
 
 # The addon lives in a subfolder of the repository: the packager moves it to the top level of the package.
 move-folders:

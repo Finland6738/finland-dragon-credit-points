@@ -751,6 +751,46 @@ describe("through ChatThrottleLib and the mock client", function()
 	end)
 end)
 
+-- What the client answers to the prefix while the addon loads (AzerothLib-Comm MINOR 4, v0.7.1). Before, Comm did not read
+-- it: the addon believed it could receive, and sent.
+for _, case in ipairs({ { "too many prefixes", 3 }, { "an invalid prefix", 2 }, { "a plain no", false } }) do
+	describe("a prefix the client refuses at the start: " .. case[1], function()
+		before_boot(function(M)
+			M.guild.Set({ name = "G" })
+			C_ChatInfo.RegisterAddonMessagePrefix = function() return case[2] end
+		end)
+		it("is written in the log, and nothing is sent", function()
+			eq(Tr().registered, false)
+			contains(table.concat(FDCP.Log.Lines(), "\n"), "NOT_REGISTERED")
+			contains(table.concat(FDCP.Log.Lines(), "\n"), "refused")
+			types()
+			inRaid()
+			local reasons = {}
+			for _, dist in ipairs({ "GUILD", "RAID" }) do Tr():Send(dist, rec(), { onFail = function(r) reasons[#reasons + 1] = r end }) end
+			Mock.Advance(5)
+			deepEq(reasons, { "noprefix", "noprefix" })
+			eq(#Mock.chat.attempts, 0)
+			contains(table.concat(Tr():DebugLines(), "\n"), FDCP.L["DEBUG_NO"])
+			eq(#Mock.errors, 0)
+		end)
+	end)
+end
+
+describe("a prefix the client already had at the start", function()
+	before_boot(function(M)
+		M.guild.Set({ name = "G" })
+		C_ChatInfo.RegisterAddonMessagePrefix("FDCP1")   -- so the addon is answered 1, DuplicatePrefix
+	end)
+	it("is a good one: the addon sends", function()
+		eq(Tr().registered, true)
+		types()
+		local sent
+		Tr():Send("GUILD", rec(), { onSent = function() sent = true end })
+		Mock.Advance(5)
+		eq(sent, true)
+	end)
+end)
+
 -- F0.3 (issue 145): the pieces of a long message are put together by prefix, channel and sender, without an id, so one
 -- client must never have two long messages leaving to the same destination. The receivers of these tests are the real
 -- AzerothLib-Comm (this version) and the real AceComm-3.0 (what 1.0.5 and before listen with), and the sender runs the real

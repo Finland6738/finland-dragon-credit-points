@@ -11,7 +11,7 @@ The three modules in use kept their names, arguments and results since `v0.1.0`,
 
 ## Decision
 
-`.pkgmeta` names `v0.6.0`. The modules:
+`.pkgmeta` named `v0.6.0` with this decision, and names `v0.7.1` [now](#v071). The modules:
 
 | Module | Taken | Why |
 |---|---|---|
@@ -47,6 +47,14 @@ Read in the code of the module, and tried offline with this addon.
 - **The bytes on the wire are the same.** `Tests/test_wire_compat.lua` still passes against 1.0.5, in both directions.
 
 [ADR 0012](0012-network-base-from-a-shared-library.md) says that a message never waits in Comm. That needs precision. No message waits there for *another long one to end*: that is still the work of `Net/Transport.lua`. But a message already handed over may now wait in Comm **for its turn**. Before, it waited in ChatThrottleLib. In both places the queue of this addon cannot reach it: a lockdown, a lifetime, a change of guild or the outbox saved at logout do not apply to it any more. So nothing is lost that was there before, and `Net/Transport.lua` changes only in its comments.
+
+## v0.7.1
+
+The owner's rule is that every release of the library goes into every addon that embeds it. Between `v0.6.0` and `v0.7.1` two modules changed: Client, which is not loaded here, and Comm.
+
+- **Comm reads what the client answers to the prefix.** `Register` returns `false, "refused"` when the client says no. Before, it returned `true` and no message ever arrived.
+- **No code of this addon changes.** `Transport:Register` already treated a `false`: it writes `NOT_REGISTERED` with the reason in the log, and every message ends as `noprefix` without reaching Comm. `Tests/test_transport.lua` checks it for each of the three answers that mean no, and that "already registered" is still a yes.
+- The bytes on the wire are the same. Not seen in the game.
 
 ## Store under AceDB
 
