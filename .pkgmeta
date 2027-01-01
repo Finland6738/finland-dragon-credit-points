@@ -20,7 +20,7 @@ externals:
   # The kit of the family (ADR 0015): fetched for its tools, loaded by nothing yet, and kept out of the zip by `ignore` below.
   FinlandDragonCreditPoints/Libs/AzerothKit:
     url: https://github.com/Finland6738/azeroth-kit
-    tag: v1.0.0
+    tag: v1.1.0
 
 # The addon lives in a subfolder of the repository: the packager moves it to the top level of the package.
 move-folders:

@@ -4,7 +4,7 @@
 
 **Exit criterion:** no copy is left, and a release with the kit is out.
 
-**Where it stands (2027-01-01).** The kit is in the repository at `v1.0.0` (M10-1): fetched, checked, not loaded, not in the package. **M10-2 to M10-9 are planned, not started: the owner opens them.** Until then a session skips them. This page is a proposal, made from the code of both sides.
+**Where it stands (2027-01-02).** The kit is in the repository at `v1.1.0` (M10-1 brought `v1.0.0`): fetched, checked, not loaded, not in the package. **M10-2 to M10-9 are planned, not started: the owner opens them.** Until then a session skips them. This page is a proposal, made from the code of both sides.
 
 ## Rules
 
@@ -29,7 +29,7 @@ They meet in the tests: M9-2, M9-3 and M9-4 write theirs on the runner and the m
 |---|---|---|
 | `UI/Theme.lua`: colours, themes Nebula, Aurora, Drago, glows, pixel rules | Theirs: `Kit.Theme`, themes Nebula, Aurora, Comet (Comet takes Drago's place) | M10-4 |
 | No palette for colour blindness, no high contrast | Theirs, new: two palettes, high contrast, text size, window scale | M10-4 |
-| `Media/Fonts`, `tools/make_fonts.py` | Theirs: the same three families, and the *readable* font | M10-4 |
+| `Media/Fonts`, `tools/make_fonts.py` | Theirs: the same three families, and the *readable* font. Since `v1.1.0` a name in another alphabet takes a font that draws it, in every text written with `Theme.SetText`; the fonts of those alphabets are one more external (9.1 MB, 5.0 in the download): asked to the owner in M10-4 | M10-4 |
 | `Media/icons.tga`, 40 icons | Theirs: each has one in the kit (`dashed` becomes `radio_button_unchecked`) | M10-4 |
 | `Media/` shapes (rounded, shadow, glow, pill, circle, blob) | Theirs. `tools/make_media.py` keeps only the logos | M10-4 |
 | Logos of the guild and of the community | Ours | – |
@@ -64,10 +64,11 @@ Converted once, with a test; also when it comes in with a profile string.
 | Sounds, language, guild language, roll time, minimap button | Untouched |
 | Place and size of the window and of the popup | The same on the screen, written the kit's way |
 | – | Palette, high contrast, text size, scale, readable font: new, and at their first value nothing changes |
+| – | Colour of what is on (`activeColour`, `v1.1.0`): new. Its first value here is the theme's colour, as today, not the kit's teal; it needs the kit's four `KIT_ACTIVE_COLOUR…` texts in our languages |
 
 ## Memory
 
-Orders of size, not measured in the game. Today: Lua memory of all the files of the TOC on our mock client after login. The kit: its own measures.
+Orders of size, not measured in the game. Today: Lua memory of all the files of the TOC on our mock client after login. The kit: its own measures of `v1.0.0`.
 
 | | About |
 |---|---|
@@ -76,7 +77,7 @@ Orders of size, not measured in the game. Today: Lua memory of all the files of 
 | Copies deleted (theme, widgets, controls, table, bar, motion, assets) | − 0.2 MB |
 | After M10-9 | 6.8 MB. Charts (0.9) and Game (0.5) are not loaded |
 
-Windows are made when first opened, and their frames cannot be measured here. The package grows too: the kit is about 13 MB of files, and our `Media/` (1.8 MB) mostly leaves.
+Windows are made when first opened, and their frames cannot be measured here. The package grows too: the kit is about 13 MB of files, and our `Media/` (1.8 MB) mostly leaves. `v1.1.0` also lets a family sit in a second folder loaded when needed: the plan does not use it.
 
 ## Missing in the kit
 

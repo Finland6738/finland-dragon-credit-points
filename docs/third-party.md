@@ -56,7 +56,7 @@ same way under the **MIT licence**, whose text ships as `Libs/AzerothLib/LICENSE
 Its modules Bus, Comm, Store and Timers are used unmodified ([ADR 0012](adr/0012-network-base-from-a-shared-library.md)); the others
 are in the folder and are not loaded ([ADR 0013](adr/0013-which-modules-of-azerothlib.md)).
 
-[azeroth-kit](https://github.com/Finland6738/azeroth-kit) (v1.0.0, Copyright (c) 2026 Finland6738, **GPL-3.0**) is fetched into
+[azeroth-kit](https://github.com/Finland6738/azeroth-kit) (v1.1.0, Copyright (c) 2026 Finland6738, **GPL-3.0**) is fetched into
 `Libs/AzerothKit` for development only: the game does not load it and the package does not hold it
 ([ADR 0015](adr/0015-the-kit-enters-fetched-not-loaded-and-not-shipped.md)). Its fonts and icons keep their own licences,
 in its folder.
