@@ -24,7 +24,7 @@ FDCP is developed one roadmap step at a time, each step in its own automated Cla
 
 - **GitHub squash merge or `gh pr merge`**: writes the personal email into the history. Rejected.
 - **Waiting for a human review**: the owner is not at the PC during sessions; the checks are the gate.
-- **Branch protection with required checks**: not set up for now; `ship_step.py` waits for all checks anyway. It can be added later without changing the flow.
+- **Branch protection with required checks**: not set up; `ship_step.py` waits for all checks anyway. Force pushes and deletion of `main` are blocked since 2027-01-01 (amendment below).
 
 ## Consequences
 
@@ -34,3 +34,5 @@ FDCP is developed one roadmap step at a time, each step in its own automated Cla
 **Amendment (2026-12-26).** The owner removed the workflow that ran the tests on every pull request and push (`ci.yml`, jobs *Tests* and *Lua tests*). The same checks now run only on the computer, in `tools/ship_step.py`, before the pull request is opened: the gate of points 4 and 5 is that run, plus the *Docs rule* of the pull request. What is lost is the run on Linux, where file names are case-sensitive; `Tests/run_tests.py` still fails on a TOC line whose case differs from the file.
 
 **Amendment (2026-12-31).** The owner decided that running the full suite is a choice they make each time, because it ran at every shipping, even for a change of a few words. A session runs the test files its change touches, then asks the owner once whether to run the whole suite, and ships without waiting: no answer means no (the owner's choice, the same day; at first the script stopped until it had an answer). `tools/ship_step.py` takes the answer as `--suite` or `--no-suite`; with neither it asks in a terminal, and anywhere else it ships without the suite and says so in its last line. It always runs the other local checks, and the pull request says whether the suite ran. What is lost: without the suite a change can break a part it does not seem to touch and reach `main` unseen, until somebody runs it.
+
+**Amendment (2027-01-01).** The owner asked to protect `main`. The repository ruleset *Protect main* refuses force pushes to `main` and its deletion, for everybody: it has no bypass, because the sessions push with the owner's admin account. The flow does not change: `ship_step.py` only fast-forwards `main`, and the step branches can still be rewritten and deleted. Status checks and a pull request are not required by the ruleset.
