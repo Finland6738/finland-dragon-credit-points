@@ -14,10 +14,10 @@
 4. What the kit lacks is added to the kit, with a new tag. It is never written here as a copy.
 ## M9 and M10: which comes first
 
-No work is in both. [M9](M9-azeroth-lib.md) is the code under the windows: the values the game hides (`Core/Compat.lua`), the performance test, two issues. M10 is the tools, the look and the widgets.
-They meet in the tests: M10-3 moves the ones that M9-2, M9-3 and M9-4 write, and must keep the real clock of the performance test and the case of the table that cannot be read.
+**M10 first, decided by the owner on 2027-01-01:** the next release of FDCP waits for the new look, not only for the kit in the repository. So the order is M10-2 to M10-9, after Threatwarden, Accord and Unspoken; then [M9-2 to M9-4](M9-azeroth-lib.md#the-order), the whole suite once, the game, and one release with all of it. Each part waits for the owner's go.
 
-**Proposal to the owner: M9 first**, as its [order](M9-azeroth-lib.md#the-order) already says (the small works, the whole suite, the game, the release), and M10-2 after that release. M10-1 is the first line of that order and is done.
+No work is in both. [M9](M9-azeroth-lib.md) is the code under the windows: the values the game hides (`Core/Compat.lua`), the performance test, two issues. M10 is the tools, the look and the widgets.
+They meet in the tests: M9-2, M9-3 and M9-4 write theirs on the runner and the mock client that M10-3 brings. M9-3 needs there a real clock for the performance test, and M9-2 a table that cannot be read.
 
 ## Part by part
 
@@ -47,7 +47,7 @@ They meet in the tests: M10-3 moves the ones that M9-2, M9-3 and M9-4 write, and
 | `Tests/sim` (network of several clients), golden files, fixtures, the calendar of the mock | Ours | – |
 | `tools/check_addon.py`, `check_locale.py`, `check_docs.py`, `check_package.py`, `check_pr_docs.py`, `release_notes.py`, `sync_wiki.py`, `ship_step.py`, `install_addon.py`, `fetch_libs.py`, the three workflows | Theirs: the commands of `tools/kit.py` and the reusable workflows | M10-2 |
 | `tools/check_probe.py`, `install_probe.py`, `probe/`, `site_export.py` | Ours | – |
-| `tools/make_mockups.py`, `mockup_lib.py` (pictures of the old look) | Deleted, unless the owner wants them again | M10-9 |
+| `tools/make_mockups.py`, `mockup_lib.py` | Ours: the pictures are drawn again with the new look (the owner's choice) | M10-9 |
 
 ## What the player keeps
 
@@ -85,15 +85,13 @@ Asked there, never copied here.
 3. `Table`: a tooltip of its own on a cell. `Text`: cut a name and keep its surname.
 4. `install-addon`: a link in place of a copy (`--link`).
 
-## Questions for the owner
+## What the owner decided
 
-| Question | Proposed answer |
-|---|---|
-| Which comes first, the rest of M9 or M10-2? | M9, up to its release: that release then has code already tried, and M10 starts from it |
-| The kit's `ship-step` stops for a review before `main` moves. Keep sessions shipping alone ([ADR 0001](../adr/0001-git-flow-and-automated-shipping.md))? | Yes: the session makes both calls |
-| The package grows by about 11 MB unpacked once the kit is loaded. Good? | Yes, as in the other addons; ask the kit whether the families that nobody loads can stay out |
-| The pictures of the old look for CurseForge (`make_mockups.py`)? | Delete them, and use real screenshots |
-| The kit's `check-docs` finds one old commit of `main` without the noreply address | Leave the history as it is; the check is told to start after it (asked of the kit if it cannot be) |
+On 2027-01-01: the order [above](#m9-and-m10-which-comes-first); about 2.5 MB more of memory and about 11 MB more in the package are accepted, and each step writes the numbers before and after; the
+new choices of the look are shown to the player, at first as today; the pictures for CurseForge and the wiki are drawn again with the new look.
+
+Not asked, because nothing changes: sessions go on shipping alone ([ADR 0001](../adr/0001-git-flow-and-automated-shipping.md)), so they make both calls of the kit's `ship-step`; the one old commit of `main` without the
+noreply address stays, and the kit's `check-docs` is told to start after it (asked of the kit if it cannot be).
 
 ## Steps
 
@@ -205,7 +203,7 @@ Asked there, never copied here.
 - Branch: `step/m10-9-kit-no-copy`
 - Depends on: M10-8
 - Analysis: §8.2
-- Scope: *planned, not started: the owner opens it.* What is left of `UI/Theme.lua`, `UI/Assets.lua` and `UI/Widgets.lua` is deleted or kept as ours with its reason; the old pictures; a last look for anything that repeats a component of the kit. Memory measured again.
+- Scope: *planned, not started: the owner opens it.* What is left of `UI/Theme.lua`, `UI/Assets.lua` and `UI/Widgets.lua` is deleted or kept as ours with its reason; the pictures drawn again with the new look, for CurseForge, the READMEs and the wiki; a last look for anything that repeats a component of the kit. Memory measured again.
 - Done when:
   - [ ] No file here does what a component or a tool of the kit does.
   - [ ] The previews are seen by the owner.

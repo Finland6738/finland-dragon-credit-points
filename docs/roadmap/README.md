@@ -28,7 +28,7 @@ flowchart LR
   M0 -. results .-> M4
   M4 --> M5[M5 Upgrades and council] --> M6[M6 History and export] --> M7[M7 Release] --> M8[M8 Integrations] --> M9[M9 Shared library]
   M8 --> M10[M10 Interface kit]
-  M10 -. M10-1 first .-> M9
+  M10 -. first .-> M9
 ```
 
 M2 and M3 may run in either order after M1 (`docs/ANALISI.md` §12); the files are numbered in the order sessions take them (M2 first, because M3 writes ledger events). M4 depends on M0, M2 and M3.

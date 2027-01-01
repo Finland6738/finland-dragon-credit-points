@@ -10,11 +10,11 @@
 
 Decided by the owner on 2027-01-01. The steps below wait for the first line **and for the owner's go**: until then a session skips them.
 
-1. The interface kit enters FDCP, after Threatwarden, Accord and Unspoken ([M10-1](M10-the-kit.md), done). The refactor onto the kit is not part of this order.
+1. The interface kit enters FDCP, after Threatwarden, Accord and Unspoken ([M10](M10-the-kit.md)): M10-1 is done, and **M10-2 to M10-9, the new look, come before the lines below** (the owner's answer, 2027-01-01).
 2. M9-2, M9-3 and M9-4.
 3. The whole test suite, once, with the code finished, at an hour the owner chooses.
 4. The checklist in the game (M9-5).
-5. The release. None comes out before the kit, unless a defect that players feel asks for one.
+5. The release. None comes out before the new look, unless a defect that players feel asks for one.
 
 Installing in the game folder and the release each need their own yes.
 
