@@ -2059,6 +2059,9 @@ regole (hanno la loro stringa e i preset); importare un profilo cambia quello in
 | **M6 Storico ed export** | Viste serate/membro/oggetto, log, audit, export Discord/CSV/JSON e i tre file del sito (`roster`, `loot`, `progress`), sync fra officer | La tabella su Discord esce dall'addon |
 | **M7 Rifinitura e rilascio** | Stile del sito completo (bagliori, ombre, icone, temi), impostazioni, profili, manuale, versione 1.0 | Prima release per la gilda |
 | **M8 Integrazioni** | API pubblica in sola lettura e versionata per altri addon (Azeroth Accord), §8.6; controllo di prontezza del raid (incantamenti e consumabili) con scheda e avviso, §4.2 | L'API completa offline e documentata nelle due lingue; il ML vede chi non è pronto e lo avvisa |
+| **M9 Libreria condivisa** | I moduli di AzerothLib al posto del codice nostro | La checklist della libreria passa in gioco |
+| **M10 Kit di interfaccia** | Strumenti, aspetto e componenti di azeroth-kit | Nessuna copia del kit resta qui, release con il kit |
+| **M11 Architettura** | Una sola porta per scrivere il registro, un solo oggetto con ciò che la sessione di loot sa, banca e disincantatore (prima del kit, con una release di correzioni); poi il test degli strati e file più piccoli | Il test degli strati passa senza eccezioni |
 
 M2 e M3 possono procedere in parallelo dopo M1; M4 dipende da M0, M2 e M3.
 

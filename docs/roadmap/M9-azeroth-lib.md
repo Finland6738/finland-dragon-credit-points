@@ -16,6 +16,8 @@ Decided by the owner on 2027-01-01. The steps below wait for the first line **an
 4. The checklist in the game (M9-5).
 5. The release. None comes out before the new look, unless a defect that players feel asks for one.
 
+**Changed the same day, accepted by the owner:** such a defect exists, so the first part of [M11](M11-architecture.md#the-order) and its release of corrections come before line 1, and the checklist is run for that release too. The second part of M11 comes between lines 2 and 3.
+
 Installing in the game folder and the release each need their own yes.
 
 ## Steps

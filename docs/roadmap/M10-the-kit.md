@@ -16,6 +16,8 @@
 
 **M10 first, decided by the owner on 2027-01-01:** the next release of FDCP waits for the new look, not only for the kit in the repository. So the order is M10-2 to M10-9, after Threatwarden, Accord and Unspoken; then [M9-2 to M9-4](M9-azeroth-lib.md#the-order), the whole suite once, the game, and one release with all of it. Each part waits for the owner's go.
 
+**Changed the same day, accepted by the owner:** a release of corrections, with the look of today, comes out before M10-2 ([M11](M11-architecture.md#the-order), steps M11-1 to M11-4). The second part of M11 comes after M9-4.
+
 No work is in both. [M9](M9-azeroth-lib.md) is the code under the windows: the values the game hides (`Core/Compat.lua`), the performance test, two issues. M10 is the tools, the look and the widgets.
 They meet in the tests: M9-2, M9-3 and M9-4 write theirs on the runner and the mock client that M10-3 brings. M9-3 needs there a real clock for the performance test, and M9-2 a table that cannot be read.
 

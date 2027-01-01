@@ -39,6 +39,7 @@ All notable changes to this project are documented here. The format follows [Kee
   - If bringing old data to a new version fails, nothing of it changes. Before, the steps already done stayed. The error also goes to the game's error handler.
   - A damaged version number, for example a text, opens the data read-only and leaves the file alone. Before, the addon stopped with an error while it loaded.
 - docs: what is left for the shared library is a milestone of the roadmap, [M9](docs/roadmap/M9-azeroth-lib.md). Nothing changes in the addon, and none of its open steps is started.
+- docs: the work on the architecture is a milestone of the roadmap, [M11](docs/roadmap/M11-architecture.md), with a release of corrections before the new look. Nothing changes in the addon, and no step is started.
 - docs: a short in-game checklist for the move to the library, [`docs/checklists/azerothlib.md`](docs/checklists/azerothlib.md) (loading, saved data, messages between two players). Not run yet.
 
 ## [1.0.5] - 2026-12-26
