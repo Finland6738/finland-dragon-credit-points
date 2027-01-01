@@ -2,6 +2,8 @@
 """Install the FinlandDragonCreditPoints addon (with the fetched libraries) into <WoW folder>/_forever_/Interface/AddOns/.
 
 Adapted from Azeroth Accord (tools/install_addon.py), same owner, GPL-3.0.
+A copy leaves out what the `ignore:` of .pkgmeta keeps out of the release: today the kit (Libs/AzerothKit, ADR 0015).
+A link (--link) shows the folder as it is, the kit too; the game does not load it.
 The WoW folder comes from --wow or from tools/local.ini (copy of tools/local.example.ini, git-ignored).
 Run tools/fetch_libs.py first. Default is a copy; --link links the folder instead (junction on Windows, symlink
 elsewhere) so edits show after /reload.
@@ -14,6 +16,9 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # isolated mode (-I) leaves it out
+import check_package  # noqa: E402  (the one reader of .pkgmeta)
 
 ROOT = Path(__file__).resolve().parent.parent
 NAME = "FinlandDragonCreditPoints"
@@ -32,6 +37,18 @@ def wow_folder(arg):
     if not folder or "<" in folder:
         sys.exit("tools/local.ini: set [wow] folder to the folder that contains _forever_.")
     return Path(folder)
+
+
+def leave_out():
+    """The ignore function of the copy: the local files, and what .pkgmeta keeps out of the release."""
+    patterns = check_package.parse_pkgmeta((ROOT / ".pkgmeta").read_text(encoding="utf-8"))["ignore"]
+    common = shutil.ignore_patterns(".fetched", "*.md", "tests", ".git*")
+
+    def ignore(folder, names):
+        inside = Path(folder).resolve().relative_to(ROOT).as_posix()
+        return common(folder, names) | {n for n in names if check_package.ignored(f"{inside}/{n}", patterns)}
+
+    return ignore
 
 
 def remove(dest):
@@ -67,7 +84,7 @@ def main():
         dest.symlink_to(SRC, target_is_directory=True)
         print(f"Linked {dest}")
     else:
-        shutil.copytree(SRC, dest, ignore=shutil.ignore_patterns(".fetched", "*.md", "tests", ".git*"))
+        shutil.copytree(SRC, dest, ignore=leave_out())
         print(f"Copied to {dest}")
     print("In game: /reload, then /fdcp help.")
 

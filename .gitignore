@@ -18,5 +18,6 @@ prompt.txt
 *.local.ini
 tools/local.ini
 
-# Libraries are fetched from .pkgmeta by tools/fetch_libs.py
+# The libraries and the kit are fetched from .pkgmeta by tools/kit.py fetch (ADR 0015), which works in tools/.cache/
 FinlandDragonCreditPoints/Libs/
+tools/.cache/

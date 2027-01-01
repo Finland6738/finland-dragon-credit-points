@@ -8,10 +8,10 @@ Quando una versione è pubblicata, scarica `FinlandDragonCreditPoints-<versione>
 
 ## Per i tester: installare dal sorgente
 
-Servono [Python](https://www.python.org/) 3.9 o più recente e una copia del repository (`git clone` o lo zip del repository).
+Servono [Python](https://www.python.org/) 3.11 o più recente e una copia del repository (`git clone` o lo zip del repository).
 
 1. Copia `tools/local.example.ini` in `tools/local.ini` e imposta `folder` con la cartella che contiene `_forever_` (la tua `<cartella WoW>`). Il file resta sul tuo PC: non viene mai committato.
-2. Scarica le librerie (Ace3 e le altre, fissate in `.pkgmeta`):
+2. Scarica le librerie (Ace3 e le altre, fissate in `.pkgmeta`). Il comando scarica anche [azeroth-kit](https://github.com/Finland6738/azeroth-kit), il kit di interfaccia con cui l'addon sarà rifatto: il gioco non lo carica ancora e l'installazione non lo copia:
 
 ```
 python -I -X utf8 tools/fetch_libs.py

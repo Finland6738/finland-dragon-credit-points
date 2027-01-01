@@ -14,6 +14,7 @@ One file per milestone; each file lists the **development steps** of that milest
 | **M7** | [M7-release.md](M7-release.md) | Site-style polish, settings, profiles, diagnostics, packaging, manual, v1.0.0 | 8 | beta and release checklist |
 | **M8** | [M8-integrations.md](M8-integrations.md) | A public read-only API for other addons (Azeroth Accord); the raid readiness check (enchants and consumables) with its tab and notify button | 3 | another addon reading it; the readiness check in a raid |
 | **M9** | [M9-azeroth-lib.md](M9-azeroth-lib.md) | The shared library AzerothLib: four modules in the code (M9-1, done offline); what is left waits for the interface kit and for the owner's go | 5 | the checklist, once, before the release |
+| **M10** | [M10-the-kit.md](M10-the-kit.md) | The interface kit azeroth-kit: in the repository (M10-1, done); the refactor onto it is planned, not started: the owner opens it | 9 | the new look and widgets, page by page |
 
 ## Order and dependencies
 
@@ -26,6 +27,8 @@ flowchart LR
   M3 --> M4
   M0 -. results .-> M4
   M4 --> M5[M5 Upgrades and council] --> M6[M6 History and export] --> M7[M7 Release] --> M8[M8 Integrations] --> M9[M9 Shared library]
+  M8 --> M10[M10 Interface kit]
+  M10 -. M10-1 first .-> M9
 ```
 
 M2 and M3 may run in either order after M1 (`docs/ANALISI.md` §12); the files are numbered in the order sessions take them (M2 first, because M3 writes ledger events). M4 depends on M0, M2 and M3.

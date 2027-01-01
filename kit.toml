@@ -1,0 +1,10 @@
+# What the tools of azeroth-kit need to know about this addon (ADR 0015; the entries are explained in tools/README.md of the kit).
+# No [allow] and no [skip] yet: the only commands used are `fetch` and `check`, and they have no exceptions.
+name = "Finland Dragon Credit Points"
+prefix = "FDCP"   # begins the names of our frames (FDCPMainFrame)
+folders = ["FinlandDragonCreditPoints"]
+toc = [
+  "FinlandDragonCreditPoints/FinlandDragonCreditPoints.toc",
+  "FinlandDragonCreditPoints/FinlandDragonCreditPoints_Camelot.toc",
+]
+languages = ["enUS", "itIT"]

@@ -10,7 +10,7 @@
 
 Decided by the owner on 2027-01-01. The steps below wait for the first line **and for the owner's go**: until then a session skips them.
 
-1. The interface kit enters FDCP, after Threatwarden, Accord and Unspoken.
+1. The interface kit enters FDCP, after Threatwarden, Accord and Unspoken ([M10-1](M10-the-kit.md), done). The refactor onto the kit is not part of this order.
 2. M9-2, M9-3 and M9-4.
 3. The whole test suite, once, with the code finished, at an hour the owner chooses.
 4. The checklist in the game (M9-5).

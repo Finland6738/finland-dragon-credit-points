@@ -1,8 +1,8 @@
 # Adapted from Azeroth Accord (.pkgmeta), same owner, GPL-3.0.
 package-as: FinlandDragonCreditPoints
 
-# One source of truth for library versions: tools/fetch_libs.py reads this block for local development and the tests;
-# the BigWigs packager reads it for releases. Each entry is a whole repository at a tag, so every library ships with
+# One source of truth for library versions: tools/kit.py fetch reads this block for local development and the tests
+# (ADR 0015); the BigWigs packager reads it for releases. Each entry is a whole repository at a tag, so every library ships with
 # its own licence file.
 externals:
   FinlandDragonCreditPoints/Libs/Ace3:
@@ -16,6 +16,10 @@ externals:
     tag: v8.0.4
   FinlandDragonCreditPoints/Libs/AzerothLib:
     url: https://github.com/Finland6738/azeroth-lib
+    tag: v1.0.0
+  # The kit of the family (ADR 0015): fetched for its tools, loaded by nothing yet, and kept out of the zip by `ignore` below.
+  FinlandDragonCreditPoints/Libs/AzerothKit:
+    url: https://github.com/Finland6738/azeroth-kit
     tag: v1.0.0
 
 # The addon lives in a subfolder of the repository: the packager moves it to the top level of the package.
@@ -35,3 +39,7 @@ ignore:
   - .luarc.json
   - "*.md"
   - prompt.txt
+  - kit.toml
+  # Round 1 of the kit (ADR 0015): nothing loads it, so its 13 MB stay out of the zip. The step that loads it removes this
+  # entry, and KIT_HELD of tools/check_package.py. No slash at the end: with one the packager leaves nothing out.
+  - FinlandDragonCreditPoints/Libs/AzerothKit

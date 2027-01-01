@@ -23,8 +23,8 @@ Usage, from the repository root, on the step branch (never on main):
 
 Steps:
   1. refuses to run on main or with a dirty tree (unless --commit);
-  2. runs the local checks: the documentation, the probe, the package, the tests of the tools and, with
-     --suite, the full suite of the addon tests;
+  2. runs the local checks: the documentation, the probe, the package, the kit (kit.py fetch, then kit.py check:
+     the copy is the one of its tag, ADR 0015), the tests of the tools and, with --suite, the full suite of the addon tests;
   3. merges origin/main into the branch if main moved (a conflict stops the script);
   4. squashes the branch into one commit on top of origin/main, message = --title, noreply author and committer;
   5. pushes the branch (--force-with-lease: the squash rewrites it) and opens the pull request (or reuses it);
@@ -69,6 +69,9 @@ def local_checks(dry, suite):
     # No -I for what needs lupa: it may live in the user's site-packages, which isolated mode ignores.
     run([sys.executable, "-X", "utf8", "tools/check_probe.py"], capture=False, dry=dry)
     run([sys.executable, "-I", "-X", "utf8", "tools/check_package.py"], capture=False, dry=dry)
+    # fetch first, for a working copy without the libraries: it downloads only what is not at its tag
+    run([sys.executable, "-I", "-X", "utf8", "tools/kit.py", "fetch"], capture=False, dry=dry)
+    run([sys.executable, "-I", "-X", "utf8", "tools/kit.py", "check"], capture=False, dry=dry)
     # the Python tools' own tests (tools/site_export.py, M6-4): standard library only
     run([sys.executable, "-I", "-X", "utf8", "-m", "unittest", "discover", "-s", "Tests", "-p", "test_*.py"], capture=False, dry=dry)
     tests = os.path.join(ROOT, "Tests", "run_tests.py")

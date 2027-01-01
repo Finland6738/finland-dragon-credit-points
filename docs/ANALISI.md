@@ -1626,7 +1626,7 @@ FinlandDragonCreditPoints/
   FinlandDragonCreditPoints.toc            ## Interface: 16001
   FinlandDragonCreditPoints_Camelot.toc
   embeds.xml
-  Libs/ (Ace3: AceAddon, AceDB, AceDBOptions, AceEvent, AceTimer, AceLocale, AceConfig; LibDBIcon, LibDataBroker, ChatThrottleLib; AzerothLib: Bus, Comm, Store, Timers)
+  Libs/ (Ace3: AceAddon, AceDB, AceDBOptions, AceEvent, AceTimer, AceLocale, AceConfig; LibDBIcon, LibDataBroker, ChatThrottleLib; AzerothLib: Bus, Comm, Store, Timers; AzerothKit: kit di interfaccia e strumenti, scaricato ma non caricato né distribuito, ADR 0015)
   Locale/ itIT.lua enUS.lua
   Core/ Init Compat Bus Timers Config Log
   Domain/ Rules Pricing Classifier Priority UpgradeScore Ledger Season Members Roster Rotation SessionFSM Presets Permissions
