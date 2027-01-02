@@ -45,5 +45,5 @@ Events are never changed, version 1.0.5 must still read them, and its messages m
 - On a client of 1.0.5 a player outside the roster does not see why: only the master looter does. That client shows the main as the winner in the history, because it does not know `char`.
 - A cheating penalty for an alt goes to its main.
 - **Awards already written stay as they are** ([analysis §13](../ANALISI.md#13-domande-aperte)). On WoW Forever there are none.
-- What happens to the credits when somebody changes main is open, and waits for the owner (M11-2b).
+- Who changes main starts again as a new player, and no credits move: the owner's answer of 2027-01-02 ([analysis §13](../ANALISI.md#13-domande-aperte)), built in M11-2b.
 - Not verified in the game: a raid with an alt and with a player outside the roster, the popup's text, and how long an addition by another officer takes to arrive.

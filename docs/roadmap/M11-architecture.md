@@ -88,17 +88,18 @@ Accepted by the owner on 2027-01-01. It changes one thing of [M9](M9-azeroth-lib
 
 ### M11-2b — Change the roster *(owner)*
 - Branch: `step/m11-2b-change-roster`
-- Depends on: M11-2; for the change of main, the owner's answer on the credits
+- Depends on: M11-2
 - Analysis: §3.4, §6, §8.3, §13
-- Scope: the owner's words: "the roster must be editable when there are changes". An officer, from the **Roster** window and also with a night open, corrects a member's class, specs, days and note; takes a member out of the roster and back; unlinks an alt linked by mistake, with a new event that only officers may write. The same for the change of main. What happens to the credits then **waits for the owner's answer**; the proposal is that the credits move to the new main and the old main becomes its alt. An item whose roll is open keeps the mains it was opened with ([ADR 0017](../adr/0017-an-award-names-who-pays-and-who-won.md)). Issue [#140](https://github.com/Finland6738/finland-dragon-credit-points/issues/140).
+- Scope: the owner's words: "the roster must be editable when there are changes". An officer, from the **Roster** window and also with a night open, corrects a member's class, specs, days and note; takes a member out of the roster and back; unlinks an alt linked by mistake, with a new event that only officers may write. An officer also changes a player's main. The owner's answer of 2027-01-02 on the credits: **"Riparte come nuovo"** (they start again as new). The new main joins like any new player, with the guild's late-joiner rule; no credits move and no adjustment is written. The old main leaves the roster (inactive), its past stays as it is, and if it comes back as a main it has the credits it left with. Defaults that can be changed: the officer may then link the old main as an alt of the new one, and it uses the new main's credits; only who may manage the roster (`roster.manage`) changes a main; the confirmation shows the credits before and after. Two checks of `Domain/Members.lua` refuse this today: an alt cannot join as a main while it is linked (`IS_ALT`), which is the most common change, and a member cannot be linked as an alt, also when inactive (`ALT_IS_MAIN`). An item whose roll is open keeps the mains it was opened with ([ADR 0017](../adr/0017-an-award-names-who-pays-and-who-won.md)). Issue [#140](https://github.com/Finland6738/finland-dragon-credit-points/issues/140).
 - Done when:
   - [ ] An officer corrects a member's class, specs, days and note, and the ledger says who did it.
   - [ ] A member taken out cannot roll from the next roll; taken back, they can, with the credits they had.
   - [ ] An alt unlinked by an officer no longer uses the credits of that main; what it won stays charged as written.
   - [ ] A client of 1.0.5 ignores the new event and keeps reading the ledger.
-  - [ ] The change of main does what the owner answered.
+  - [ ] After a change of main the new main has the credits of a late joiner (the fewest of the roster in the Patto preset), the old one is inactive with its past untouched, and no adjustment is in the ledger.
+  - [ ] The confirmation of a change of main shows the credits before and after, and the old main, linked as an alt, uses the credits of the new one.
   - [ ] The changes reach the master looter with a session open. *(in game)*
-- Tests: `Tests/test_members.lua`, `Tests/test_ledger_writer.lua`, `Tests/test_session_context.lua`, `Tests/test_wire_compat.lua`, `Tests/test_ui_layout.lua`.
+- Tests: `Tests/test_roster.lua`, `Tests/test_roster_join.lua`, `Tests/test_ledger_writer.lua`, `Tests/test_session_context.lua`, `Tests/test_wire_compat.lua`, `Tests/test_ui_layout.lua`.
 - Docs: an ADR (the new event, and the change of main), analysis §6, §8.3 and §13, wiki **Roster and Nights** and **Loot Rules**, CHANGELOG.
 - Real client: a correction and an unlinked alt during a night, seen by another officer.
 - Suggested model/effort: `opus` / high
@@ -187,7 +188,7 @@ Each one has a default that can be changed later.
 | Question | Default proposed | Before |
 |---|---|---|
 | ~~May a player outside the pool roll~~ ([#95](https://github.com/Finland6738/finland-dragon-credit-points/issues/95)) | **Answered on 2027-01-02: no.** The roster must be editable when there are changes: M11-2b | M11-2 |
-| What happens to the credits when somebody changes main ([#140](https://github.com/Finland6738/finland-dragon-credit-points/issues/140)) | They move to the new main, and the old main becomes its alt | M11-2b |
+| ~~What happens to the credits when somebody changes main~~ ([#140](https://github.com/Finland6738/finland-dragon-credit-points/issues/140)) | **Answered on 2027-01-02: they start again as new**, with the late-joiner rule; no credits move | M11-2b |
 | Where the bank character and the disenchanter are set ([#110](https://github.com/Finland6738/finland-dragon-credit-points/issues/110)) | Two fields in the guild's rules; until they are filled the two choices are off | M11-3 |
 
 ## Left out on purpose

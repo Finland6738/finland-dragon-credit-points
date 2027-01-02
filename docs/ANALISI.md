@@ -2164,6 +2164,10 @@ l'indice è [`ROADMAP.md`](../ROADMAP.md).
 14. **Il roster si può cambiare durante la season?** Proprietario, 02/01/2027: **"però il roster deve poter essere modificabile
     se si fanno cambi"**. In M11-2: chi viene aggiunto, approvato o collegato a serata o sessione aperta può rollare senza
     rifare la sessione. La modifica vera (spec, classe, giorni e nota, uscita e rientro, alt scollegato, cambio di main) è lo
-    step [M11-2b](roadmap/M11-architecture.md) ([issue #140](https://github.com/Finland6738/finland-dragon-credit-points/issues/140)). **Aperta**: che cosa succede ai crediti quando qualcuno
-    cambia main. Proposta: i crediti passano al nuovo main e il vecchio diventa un suo alt; aspetta la risposta del
-    proprietario.
+    step [M11-2b](roadmap/M11-architecture.md) ([issue #140](https://github.com/Finland6738/finland-dragon-credit-points/issues/140)).
+15. **Se un giocatore cambia main, che fine fanno i suoi crediti?** **Risolta** dal proprietario il 02/01/2027: **"Riparte
+    come nuovo"**. Il nuovo main entra come un nuovo arrivato, con la regola della gilda (§3.5: nel preset Patto i crediti di
+    chi ne ha meno); nessun credito si sposta e non si scrive nessuna correzione. Il vecchio main esce dal roster (inattivo) e il
+    suo passato resta com'è; se torna come main, ha i crediti con cui era uscito. Non chiesto, quindi **default modificabile**:
+    l'officer può poi collegare il vecchio main come alt del nuovo, e da lì usa i crediti del nuovo; il main lo cambia solo chi
+    ha `roster.manage`, e la conferma mostra i crediti prima e dopo. Si costruisce in M11-2b.
