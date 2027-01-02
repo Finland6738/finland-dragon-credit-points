@@ -25,10 +25,7 @@ ns.CheatService, ns.modules.CheatService = CheatService, CheatService
 local type, ipairs, pairs, tostring = type, ipairs, pairs, tostring
 
 local function SC() return ns.SessionController end
-local function me() return ns.GuildRanks and ns.GuildRanks.Me() or nil end
 local function emit(event, ...) if ns.Bus then ns.Bus:Emit(event, ...) end end
-local function gate() return ns.PermissionService and ns.PermissionService:Gate() or nil end
-local function serverNow() return ns.Compat and ns.Compat.ServerTime() or 0 end
 local function ledger() return SC() and SC():Ledger() or nil end
 
 -- The causes an inspection can check (the gear worn now).
@@ -77,12 +74,8 @@ end
 -- Writes the penalty of `target` ({ member, cause, item, sid, amount? }). Returns the event, or nil and a code.
 function CheatService:Penalize(target)
 	if type(target) ~= "table" then return nil, "NO_PROPOSAL" end
-	local Lg, author = ledger(), me()
-	if not Lg or not author then return nil, "NOT_READY" end
-	local season = ns.Season.Current(Lg)
-	if not season then return nil, "NO_SEASON" end
-	local e, code = ns.Cheat.Apply(Lg, { author = author, ts = serverNow(), season = season.id, member = target.member,
-		cause = target.cause, item = target.item, sid = target.sid, amount = target.amount or self:Amount() }, gate())
+	local e, code = ns.LedgerWriter.PenalizeCheat(ledger(), { member = target.member, cause = target.cause,
+		item = target.item, sid = target.sid, amount = target.amount or self:Amount() })
 	if not e then return nil, code end
 	emit("COUNCIL_CORRECTED", e)
 	return e

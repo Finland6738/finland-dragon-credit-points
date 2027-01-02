@@ -23,12 +23,9 @@ local type, ipairs, tostring, tonumber, concat = type, ipairs, tostring, tonumbe
 
 local function L() return ns.L end
 local function emit(event, ...) if ns.Bus then ns.Bus:Emit(event, ...) end end
-local function me() return ns.GuildRanks and ns.GuildRanks.Me() or nil end
 local function SC() return ns.SessionController end
 local function fullName(name) return ns.GuildRanks and ns.GuildRanks.FullName(name) or name end
 local function ledger() return SC() and SC():Ledger() or nil end
-local function gate() return ns.PermissionService and ns.PermissionService:Gate() or nil end
-local function serverNow() return ns.Compat and ns.Compat.ServerTime() or 0 end
 
 -- The rules' `legendary` section in force (the guild's rules; the presets without a ledger).
 function LS:Rules()
@@ -52,18 +49,14 @@ end
 -- Opens a project in the open season. draft = { name, item, pieces = {ids}, builder?, queue? = {names} } (names with
 -- or without the realm). Returns the event, or nil and a code.
 function LS:Open(draft)
-	local Lg, author, id = ledger(), me(), season()
-	if not Lg or not author then return nil, "NOT_READY" end
-	if not id then return nil, "NO_SEASON" end
 	if type(draft) ~= "table" then return nil, "event" end
 	local queue
 	if type(draft.queue) == "table" then
 		queue = {}
 		for i, name in ipairs(draft.queue) do queue[i] = fullName(name) end
 	end
-	local e, code = ns.Legendary.OpenProject(Lg, { author = author, ts = serverNow(), season = id, name = draft.name,
-		item = draft.item, pieces = draft.pieces, builder = draft.builder and fullName(draft.builder) or nil,
-		queue = queue }, gate())
+	local e, code = ns.LedgerWriter.OpenProject(ledger(), { name = draft.name, item = draft.item, pieces = draft.pieces,
+		builder = draft.builder and fullName(draft.builder) or nil, queue = queue })
 	if not e then return nil, code end
 	emit("LEGENDARY_CHANGED", e)
 	return e
@@ -71,9 +64,7 @@ end
 
 -- Closes the project `ref` (its id) as COMPLETED or ABANDONED. Returns the event, or nil and a code.
 function LS:Close(ref, outcome)
-	local Lg, author = ledger(), me()
-	if not Lg or not author then return nil, "NOT_READY" end
-	local e, code = ns.Legendary.Close(Lg, { author = author, ts = serverNow(), ref = ref, outcome = outcome }, gate())
+	local e, code = ns.LedgerWriter.CloseProject(ledger(), { ref = ref, outcome = outcome })
 	if not e then return nil, code end
 	emit("LEGENDARY_CHANGED", e)
 	return e

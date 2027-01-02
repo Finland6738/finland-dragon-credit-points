@@ -516,11 +516,14 @@ local function confirm(s, index, now, env, effects, auto)
 	if p.winner == nil then return nil, "NO_WINNER" end
 	if p.cost == nil then return nil, "NO_COST" end
 	if not env.ledger then return nil, "NO_LEDGER" end
+	-- `now` is the session's clock, for its timers; the events take the time and the night the caller gives
+	local ts, night = now, nil
+	if type(env.stamp) == "function" then ts, night = env.stamp(s.season) end
 	local payload = {
 		target = targetOf(p), member = p.winner, item = item.itemID, cost = p.cost, response = p.response,
 		tier = p.tier, roll = p.roll, reroll = p.reroll, credits = p.credits,
 		reasons = copy(p.reasons), flags = copy(p.flags), rivals = copy(p.rivals),
-		session = s.id, encounter = s.encounter,
+		session = s.id, encounter = s.encounter, night = night,
 		auto = auto or nil,
 	}
 	if item.intervention then
@@ -545,15 +548,15 @@ local function confirm(s, index, now, env, effects, auto)
 	end
 	if isPiece(item) then payload.legendary = item.legendary.project end
 	local e, code = Ledger().Append(env.ledger, {
-		author = s.ml, ts = now, season = s.season, type = "ITEM_AWARDED", payload = payload,
+		author = s.ml, ts = ts, season = s.season, type = "ITEM_AWARDED", payload = payload,
 	}, env.opts)
 	if not e then return nil, code end
 	item.award = { event = e.id, member = p.winner, target = payload.target, cost = p.cost, ts = now }
 	-- A chain piece given to a character (M5-6): the project records it (LEGENDARY_PROJECT_PAID, same gate). The credits
 	-- are the award's; if the project closed meanwhile the award stands and the master looter sees why it is not counted.
 	if isPiece(item) and payload.target == "member" then
-		local paid, why = ns.Legendary.Pay(env.ledger, { author = s.ml, ts = now, ref = item.legendary.project,
-			item = item.itemID, member = p.winner, cost = p.cost, award = e.id }, env.opts)
+		local paid, why = ns.Legendary.Pay(env.ledger, { author = s.ml, ts = ts, ref = item.legendary.project,
+			item = item.itemID, member = p.winner, cost = p.cost, award = e.id, night = night }, env.opts)
 		if paid then
 			item.legendary.paid = paid.id
 			fx(effects, { type = "LEGENDARY_PAID", item = index, project = item.legendary.project, event = paid.id,
@@ -1151,7 +1154,9 @@ end
 
 -- Applies one input, then the automatic phases. input = { type, ts, by?, ... } (see the handlers); env = { ledger,
 -- opts (the trust gate of Ledger.Append), credits? ({[member] = n}; default: the ledger's credits of the season),
--- nights? }. Returns true, nil, effects; or nil, code, {} (nothing changed): "READ_ONLY", "UNKNOWN_INPUT", "ts",
+-- nights?, stamp? }: stamp(season) gives the time and the open night of an award (the server's time, App/LedgerWriter.lua;
+-- without it the input's `ts`, which is the clock of the timers, and no night). Returns true, nil, effects; or nil,
+-- code, {} (nothing changed): "READ_ONLY", "UNKNOWN_INPUT", "ts",
 -- "NOT_ML", "PAUSED", "ENDED" or the handler's code.
 function FSM.Step(s, input, env)
 	if type(s) ~= "table" or (s.schema or 0) > FSM.SCHEMA then return nil, "READ_ONLY", {} end

@@ -46,13 +46,19 @@ local function ser(v)
 end
 local function reloaded(v) return assert(loadstring("return " .. ser(v)))() end
 
--- A guild ledger with season S1, the controller bound to it and a saved-data table, the corpse of the boss.
-local function bench(n)
-	local b = { L = Lg().New(), store = {} }
-	assert(FDCP.Season.Open(b.L, { author = ML, ts = 1, season = "S1", instances = { { id = 9001, size = 20 } } }))
-	SC():Bind(b.L, b.store)
-	-- offline there is no guild rank history: the permission gate is tested in test_permissions.lua
-	SC().Env = function(self) return { ledger = self:Ledger() } end
+-- A guild ledger with season S1, the controller bound to it and a saved-data table, the corpse of the boss. With `guildL`
+-- it is that ledger, shared with the other controllers, and what the session writes passes the real gate.
+local function bench(n, guildL)
+	local b = { L = guildL or Lg().New(), store = {} }
+	if guildL then
+		FDCP.NightController:Bind(guildL)
+		SC():Bind(nil, b.store)
+	else
+		assert(FDCP.Season.Open(b.L, { author = ML, ts = 1, season = "S1", instances = { { id = 9001, size = 20 } } }))
+		SC():Bind(b.L, b.store)
+		-- offline there is no guild rank history: the permission gate is tested in test_permissions.lua
+		SC().Env = function(self) return { ledger = self:Ledger() } end
+	end
 	local slots = {}
 	for i = 1, n or #ITEMS do
 		slots[i] = { link = link(ITEMS[i].id), name = ITEMS[i].name, quality = 4, sources = { BOSS_GUID, 1 } }
@@ -409,5 +415,132 @@ describe("commands and views", function()
 		eq(s.encounter, 602)
 		eq(s.state, "WAITING")
 		truthy(b.store.session == s)
+	end)
+end)
+
+-- M11-1 (#96): the whole way through the controllers, with the real gate: the season, the pool, the night, the boss, the
+-- award and the legendary project. Nothing is written into the ledger by the test, except what another officer wrote.
+describe("an award of an open night, through the controllers", function()
+	local RANKS = { [0] = "Guild Master", "Officer", "Veteran", "Raider" }
+	local function guildSetup(rank)
+		return function(M)
+			setup(M)
+			M.player.classFile = "WARRIOR"
+			M.guild.Set({ name = "Keepers", ranks = RANKS, myRank = rank, members = {
+				{ name = "Aurel", rank = 3, class = "WARRIOR" }, { name = "Bryn", rank = 3, class = "PALADIN" },
+				{ name = "Corin", rank = 3, class = "PRIEST" }, { name = "Edda", rank = 0, class = "MAGE" },
+			} })
+		end
+	end
+	local GM = full("Edda")
+
+	local function real(n)
+		Mock.Advance(3)   -- the guild roster is read: the gate knows the ranks
+		return bench(n, Lg().New())
+	end
+
+	local function season()
+		assert(FDCP.SeasonController:Open({ confirmed = true, instances = { { id = 409, size = 40 } }, startCredits = 0 }))
+		for name, d in pairs({ Aurel = { "WARRIOR", 73 }, Bryn = { "PALADIN", 65 }, Corin = { "PRIEST", 257 } }) do
+			assert(FDCP.RosterController:AddMember(full(name), { class = d[1], ms1 = d[2] }))
+		end
+	end
+	local function win(b, who)
+		b.answers({ [who] = "MS" })
+		b.roll(who, 50)
+		eq(b.item().proposal.winner, full(who))
+		return SC():Command("CONFIRM")
+	end
+
+	describe("by the Guild Master", function()
+		before_boot(guildSetup(0))
+
+		it("is found in that night by the credits table, the history and the site's file", function()
+			local b = real(1)
+			local L = b.L
+			season()
+			local night = assert(FDCP.NightController:Open({ instanceID = 409, difficulty = "normal" }))
+			Mock.Advance(60)
+			b.open()
+			assert(win(b, "Bryn"))
+			Mock.Advance(60)
+			assert(SC():Command("END"))
+			assert(FDCP.NightController:Close())
+
+			local e = b.awards()[1]
+			local cost = e.payload.cost
+			truthy(cost > 0)
+			eq(e.payload.night, night.id, "the open night is in the payload")
+			local opened, closed = L.events[night.id].ts, FDCP.Nights.Get(L, night.id).closedAt
+			truthy(e.ts > opened and e.ts < closed, "the time of the server, between the opening and the close: " .. e.ts)
+
+			local t = assert(FDCP.CreditTable.Build(L, "S1"))
+			for _, r in ipairs(t.rows) do
+				if r.member == full("Bryn") then eq(r.perNight[night.id], cost) else isNil(r.perNight[night.id]) end
+			end
+			local h = assert(FDCP.History.Nights(L, "S1")).nights
+			eq(#h, 1); eq(h[1].dropCount, 1); eq(h[1].spent, cost); eq(h[1].drops[1].member, full("Bryn"))
+			local site = FDCP.SiteExport.Build(L, {})
+			contains(site.files.loot, '"player": "Bryn"')
+			for _, w in ipairs(site.warnings) do truthy(w.code ~= "AWARD_NO_NIGHT", "the site's file knows the night") end
+		end)
+
+		it("keeps the session's timers on the client's own clock", function()
+			local b = real(1)
+			season()
+			assert(FDCP.NightController:Open({ instanceID = 409, difficulty = "normal" }))
+			b.open()
+			local seconds = b.s().rules.session.rollSeconds
+			eq(b.s().createdAt, FDCP.Compat.Now())
+			eq(b.item().round.deadline, FDCP.Compat.Now() + seconds)
+			Mock.Advance(seconds + 2)
+			eq(b.s().state, "PROPOSAL", "the round closed on its timer")
+		end)
+
+		it("outside a night it names none", function()
+			local b = real(1)
+			season()
+			b.open()
+			assert(win(b, "Bryn"))
+			isNil(b.awards()[1].payload.night)
+			eq(b.awards()[1].ts, FDCP.Compat.ServerTime())
+		end)
+
+		it("a legendary piece and its award have the same time and night", function()
+			local b = real(1)
+			local L = b.L
+			season()
+			local night = assert(FDCP.NightController:Open({ instanceID = 409, difficulty = "normal" }))
+			assert(FDCP.LegendaryService:Open({ name = "Hammer", item = 17182, pieces = { ITEMS[1].id }, builder = "Aurel" }))
+			Mock.Advance(60)
+			b.open()
+			assert(SC():Command("CONFIRM"))
+			local paid = Lg().Sorted(L, function(e) return e.type == "LEGENDARY_PROJECT_PAID" end)[1]
+			eq(paid.ts, b.awards()[1].ts); eq(paid.ts, FDCP.Compat.ServerTime())
+			eq(paid.payload.night, night.id); eq(b.awards()[1].payload.night, night.id)
+			eq(#FDCP.LegendaryService:Projects()[1].paid, 1)
+		end)
+	end)
+
+	describe("by an officer", function()
+		before_boot(guildSetup(1))
+
+		it("follows the Guild Master's own table of permissions", function()
+			local b = real(1)
+			local L = b.L
+			local t = FDCP.Compat.ServerTime()
+			local gate = FDCP.PermissionService:Gate()
+			assert(FDCP.Season.Open(L, { author = GM, ts = t, season = "S1", instances = { { id = 409, size = 40 } } }, nil, gate))
+			local ranks = FDCP.Permissions.DefaultTable()
+			truthy(ranks["night.run"] >= 1, "an officer writes awards in the preset (Permissions.EVENT_PERMISSION)")
+			ranks["night.run"] = 0
+			assert(FDCP.Permissions.Change(L, { author = GM, ts = t, table = ranks, confirmed = true }, gate))
+			Mock.Advance(60)
+			b.open()
+			local ok, code = win(b, "Bryn")
+			falsy(ok, "the table in force when the award is written")
+			eq(code, "RANK_TOO_LOW")
+			eq(#b.awards(), 0)
+		end)
 	end)
 end)

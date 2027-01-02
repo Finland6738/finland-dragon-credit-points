@@ -152,9 +152,8 @@ function AddonNotice.SaveSection(section, validate, fields)
 	for k, v in pairs(fields) do rules[section][k] = v end
 	local ok, problems = validate(rules[section])
 	if not ok then return nil, section:upper() .. ":" .. problems[1] end
-	local gate = ns.PermissionService and ns.PermissionService:Gate() or nil
 	-- the wording is not a rule of the game: the confirmation a season asks for is given by the click on Save
-	local event, why = ns.Rules.Change(ledger, { author = me, ts = ns.Compat.ServerTime(), rules = rules, confirmed = true }, gate)
+	local event, why = ns.LedgerWriter.ChangeRules(ledger, { rules = rules, confirmed = true })
 	if not event then return nil, why end
 	return true, rules[section]
 end

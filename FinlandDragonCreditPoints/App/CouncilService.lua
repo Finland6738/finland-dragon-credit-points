@@ -117,14 +117,10 @@ function CS:Vote(choice)
 end
 
 local function ledger() return SC() and SC():Ledger() or nil end
-local function gate() return ns.PermissionService and ns.PermissionService:Gate() or nil end
-local function serverNow() return ns.Compat and ns.Compat.ServerTime() or 0 end
 
 -- Voids the award (or manual adjustment) `ref` (an event id) with a reason code. Returns the event, or nil and a code.
 function CS:Void(ref, reason)
-	local Lg, author = ledger(), me()
-	if not Lg or not author then return nil, "NOT_READY" end
-	local e, code = ns.Council.Void(Lg, { author = author, ts = serverNow(), ref = ref, reason = reason }, gate())
+	local e, code = ns.LedgerWriter.Void(ledger(), { ref = ref, reason = reason })
 	if not e then return nil, code end
 	emit("COUNCIL_CORRECTED", e)
 	return e
@@ -132,12 +128,8 @@ end
 
 -- Moves `member`'s credits of the open season by `delta` with a reason code. Returns the event, or nil and a code.
 function CS:Adjust(member, delta, reason)
-	local Lg, author = ledger(), me()
-	if not Lg or not author then return nil, "NOT_READY" end
-	local season = ns.Season.Current(Lg)
-	if not season then return nil, "NO_SEASON" end
-	local e, code = ns.Council.Adjust(Lg, { author = author, ts = serverNow(), season = season.id,
-		member = type(member) == "string" and fullName(member) or member, delta = delta, reason = reason }, gate())
+	local e, code = ns.LedgerWriter.Adjust(ledger(), {
+		member = type(member) == "string" and fullName(member) or member, delta = delta, reason = reason })
 	if not e then return nil, code end
 	emit("COUNCIL_CORRECTED", e)
 	return e

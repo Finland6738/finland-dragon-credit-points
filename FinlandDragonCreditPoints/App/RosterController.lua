@@ -54,7 +54,7 @@ function RosterController:Season()
 	return L and ns.Season.Current(L) or nil
 end
 
-local function gate() return ns.PermissionService and ns.PermissionService:Gate() or nil end
+local function LW() return ns.LedgerWriter end
 
 -- The faction of the player's guild (one guild is one faction in game): the player's own, else the Horde.
 function RosterController:Faction()
@@ -124,24 +124,15 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- Writing (roster.manage)
 
-local function writer(self)
-	local L = self:Ledger()
-	if not L then return nil, "NOT_READY" end
-	local s = ns.Season.Current(L)
-	if not s then return nil, "NO_SEASON" end
-	local ok, why = self:Can("roster.manage")
-	if not ok then return nil, why end
-	if not self:Me() then return nil, "NOT_READY" end
-	return L, s.id
-end
+-- The ledger and the open season's id when the player may change the pool now, or nil and a code.
+local function writable(self) return LW().Ready(self:Ledger(), "roster.manage") end
 
 -- Sets a member's status (ACTIVE | TRIAL | INACTIVE). Returns the event, or nil and a code ("NOT_READY", "NO_SEASON",
 -- "PENDING", "RANK_TOO_LOW", "NOT_MEMBER", "UNCHANGED", ...).
 function RosterController:SetStatus(name, status)
-	local L, season = writer(self)
+	local L, season = writable(self)
 	if not L then return nil, season end
-	local e, why = ns.Roster.SetStatus(L, { author = self:Me(), ts = now(), season = season, member = name, status = status },
-		gate())
+	local e, why = LW().SetMemberStatus(L, { member = name, status = status })
 	if not e then return nil, why end
 	emit("ROSTER_UPDATED", e)
 	return e
@@ -153,13 +144,13 @@ end
 -- The late-joiner credits a player would start with if added now (Members.LateJoinCredits, the rule the approval uses):
 -- value and rule, or nil and a code.
 function RosterController:JoinCredits(name)
-	local L, season = writer(self)
+	local L, season = writable(self)
 	if not L then return nil, season end
 	if ns.Season.NightCount(L, season) == 0 then
 		local s = ns.Season.Get(L, season)
 		return s and s.startCredits or 0, ns.Members.RULES.START
 	end
-	local value, rule = ns.Members.LateJoinCredits(L, season, nil,
+	local value, rule = ns.Members.LateJoinCredits(L, season, LW().MemberRules(L),
 		{ faction = self:Faction(), nights = ns.Nights.Played(L, season), exclude = name })
 	return value, rule
 end
@@ -168,7 +159,7 @@ end
 -- an alt of the season, with the class the game gives. { { name, class, inRaid, online, level }, ... }, the raid first,
 -- then the online members, then by name. nil and a code without `roster.manage` or an open season.
 function RosterController:Candidates()
-	local L, season = writer(self)
+	local L, season = writable(self)
 	if not L then return nil, season end
 	local state = ns.Roster.State(L, season)
 	local seen, out = {}, {}
@@ -200,16 +191,15 @@ end
 -- MEMBER_JOINED is written with the guild's late-joiner rule (the nights played so far). Returns the event, or nil and
 -- a code (writer codes, "ALREADY_JOINED", a Roster.Complete code, ...).
 function RosterController:AddMember(name, decl)
-	local L, season = writer(self)
+	local L, season = writable(self)
 	if not L then return nil, season end
 	local full = fullName(name)
 	if not full then return nil, "member" end
-	local d = { author = self:Me(), ts = now(), season = season, member = full, faction = self:Faction(),
-		nights = ns.Nights.Played(L, season) }
+	local d = { member = full, faction = self:Faction(), nights = ns.Nights.Played(L, season) }
 	for _, f in ipairs(ns.Roster.FIELDS) do
 		if f ~= "twin" and type(decl) == "table" then d[f] = decl[f] end
 	end
-	local e, why = ns.Roster.Join(L, d, nil, gate())
+	local e, why = LW().JoinMember(L, d)
 	if not e then return nil, why end
 	ns.Roster.Settle(self:Requests(), L, now())
 	emit("ROSTER_UPDATED", e)
@@ -219,7 +209,7 @@ end
 -- The raid group's guild members missing from the pool (what "Add the raid group" adds): { { name, class }, ... } by
 -- name. nil and a code without `roster.manage`, an open season or a raid.
 function RosterController:RaidMissing()
-	local L, season = writer(self)
+	local L, season = writable(self)
 	if not L then return nil, season end
 	local snap = ns.Group and ns.Group.Snapshot()
 	if not (snap and snap.inRaid) then return nil, "NOT_IN_RAID" end
@@ -242,12 +232,12 @@ function RosterController:AddRaid()
 	local missing, why = self:RaidMissing()
 	if not missing then return nil, why end
 	if #missing == 0 then return nil, "NOBODY_MISSING" end
-	local L, season = writer(self)
+	local L, season = writable(self)
 	local nights = ns.Nights.Played(L, season)
 	local added, refused = {}, {}
 	for _, m in ipairs(missing) do
-		local e, code = ns.Members.Join(L, { author = self:Me(), ts = now(), season = season, member = m.name,
-			faction = self:Faction(), nights = nights, decl = { class = m.class } }, nil, gate())
+		local e, code = LW().JoinUndeclared(L, { member = m.name, faction = self:Faction(), nights = nights,
+			decl = { class = m.class } })
 		if e then added[#added + 1] = e else refused[#refused + 1] = { name = m.name, code = code } end
 	end
 	if #added > 0 then emit("ROSTER_UPDATED", added[1]) end
@@ -272,7 +262,7 @@ end
 -- Roster.Pending; the ones the ledger already settled (another officer approved them, the sync brought the event) leave.
 -- nil and a code when the player may not see them.
 function RosterController:Pending()
-	local L, season = writer(self)
+	local L, season = writable(self)
 	if not L then return nil, season end
 	local R = self:Requests()
 	ns.Roster.Settle(R, L, now())
@@ -283,7 +273,7 @@ end
 -- of Roster.Receive, `id` is "<sender>#<n>". Returns the stored request, or nil and a code ("RANK_TOO_LOW", "DUPLICATE",
 -- "REQUEST_PENDING", a check code ...).
 function RosterController:Receive(req)
-	local L, season = writer(self)
+	local L, season = writable(self)
 	if not L then return nil, season end
 	local R = self:Requests()
 	ns.Roster.Prune(R, L, now() - 30 * 86400)
@@ -322,10 +312,9 @@ end
 -- Approves a request: the event is written with the late-joiner rule of the guild, and the decision is told to the
 -- guild (the player, the other officers). Returns the event, or nil and a code.
 function RosterController:Approve(id)
-	local L, season = writer(self)
+	local L, season = writable(self)
 	if not L then return nil, season end
-	local e, why = ns.Roster.Approve(self:Requests(), L, id,
-		{ author = self:Me(), ts = now(), nights = ns.Nights.Played(L, season) }, nil, gate())
+	local e, why = LW().ApproveRequest(L, self:Requests(), id, { nights = ns.Nights.Played(L, season) })
 	if not e then return nil, why end
 	tell(id, "APPROVED")
 	emit("ROSTER_UPDATED", e)
@@ -333,7 +322,7 @@ function RosterController:Approve(id)
 end
 
 function RosterController:Reject(id)
-	local L = writer(self)
+	local L = writable(self)
 	if not L then return nil, "RANK_TOO_LOW" end
 	local ok, why = ns.Roster.Reject(self:Requests(), id, self:Me(), now())
 	if not ok then return nil, why end

@@ -4,7 +4,7 @@
 
 **Exit criterion:** the test of the layers passes with an empty list of exceptions, and the first part is in a release.
 
-**Where it stands (2027-01-01).** Written at the owner's request; **no step is started, and each part waits for the owner's go.** Until then a session skips them.
+**Where it stands (2027-01-01).** Written at the owner's request. **M11-1 is done offline (2027-01-02, [ADR 0016](../adr/0016-one-door-to-write-the-ledger.md)); the other steps wait for the owner's go.** Until then a session skips them.
 
 ## What is there today
 
@@ -59,12 +59,13 @@ Accepted by the owner on 2027-01-01. It changes one thing of [M9](M9-azeroth-lib
 - Branch: `step/m11-1-ledger-writer`
 - Depends on: the owner's go
 - Analysis: §8.1, §8.3
-- Scope: `App/LedgerWriter.lua` fills the author, the server time, the open season and the gate, and calls the writers of the domain. The controllers and services use it, and their own gates, writers and clocks for the ledger are deleted. The session keeps its own clock for the timers and gets the server time for what it writes, with the open night in the award. The roster gives the rules in force to its four ways in. `Ledger.Append` refuses a time that is not a date; a merge still takes what others wrote. Issues [#96](https://github.com/Finland6738/finland-dragon-credit-points/issues/96) and [#103](https://github.com/Finland6738/finland-dragon-credit-points/issues/103).
+- Scope: `App/LedgerWriter.lua` fills the author, the server time, the open season and the gate, and calls the writers of the domain. The controllers and services use it, and their own gates, writers and clocks for the ledger are deleted. The session keeps its own clock for the timers and gets the server time for what it writes, with the open night in the award. The roster gives the rules in force to its four ways in. The writer refuses a time that is not a date (in its gate, not in `Ledger.Append`: the domain takes the time it is given, and its tests write with small numbers); a merge still takes what others wrote. Issues [#96](https://github.com/Finland6738/finland-dragon-credit-points/issues/96) and [#103](https://github.com/Finland6738/finland-dragon-credit-points/issues/103).
 - Done when:
-  - [ ] No file of `App/` outside the writer builds a gate or picks a clock for the ledger.
-  - [ ] An award of an open night is found in that night by the credits table, the history and the site's file.
-  - [ ] With the Patto rules and a pool of 0, 4 and 8, each of the four ways in gives 0 credits, and the preview says the same.
-- Tests: `Tests/test_session_controller.lua`, `Tests/test_roster_join.lua`, `Tests/test_ledger.lua`, `Tests/test_history.lua`, `Tests/test_site_export.lua`.
+  - [x] No file of `App/` outside the writer builds a gate or picks a clock for the ledger.
+  - [x] An award of an open night is found in that night by the credits table, the history and the site's file.
+  - [x] With the Patto rules and a pool of 0, 4 and 8, each of the four ways in gives 0 credits, and the preview says the same.
+  - [ ] The award, its night and its date show in the history. *(in game)*
+- Tests: `Tests/test_ledger_writer.lua` (new), `Tests/test_session_controller.lua`, `Tests/test_roster_join.lua`, `Tests/test_ledger.lua`, `Tests/test_history.lua`, `Tests/test_site_export.lua`.
 - Docs: an ADR (one door for the writes), analysis §8.1, CHANGELOG, the wiki pages of the credits and of the history if what they say changes.
 - Real client: an award, its night and its date in the history.
 - Suggested model/effort: `opus` / high

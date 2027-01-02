@@ -31,11 +31,7 @@ local function plain(s) return ns.Log and ns.Log.Plain(s) or s end
 
 local function NC() return ns.NightController end
 
-local function gate()
-	return ns.PermissionService and ns.PermissionService:Gate() or nil
-end
-
-local function now() return ns.Compat.ServerTime() end
+local function LW() return ns.LedgerWriter end
 local function today() return ns.Nights.FormatDay(ns.Compat.ServerDay()) end
 
 -- The guild's ledger (shared with the night controller), or nil.
@@ -71,13 +67,9 @@ function ProgressController:OnEncounterEnd(info)
 	if ns.Compat.Group.InGuildParty() ~= true then return nil, "NOT_GUILD_GROUP" end
 	local ok, why = NC():Can("night.run")
 	if not ok then return nil, why end
-	local me = NC():Me()
-	if not me then return nil, "NOT_READY" end
 	if ns.Progress.HasKill(L, info.encounterID) then return nil, "ALREADY_KILLED" end
-	local ts = now()
-	local event, code = ns.Nights.Kill(L, { author = me, ts = ts, season = season.id, encounterID = info.encounterID,
-		difficulty = info.difficultyID, size = info.groupSize, time = ts, date = today(), instanceID = inst.instanceID },
-		gate())
+	local event, code = LW().RecordKill(L, { encounterID = info.encounterID, difficulty = info.difficultyID,
+		size = info.groupSize, date = today(), instanceID = inst.instanceID })
 	if not event then
 		log("warn", "KILL_REFUSED", plain(code))
 		return nil, code
@@ -90,26 +82,15 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- By hand (progress.edit)
 
-local function editor(self)
-	local L = self:Ledger()
-	if not L then return nil, "NOT_READY" end
-	local ok, why = NC():Can("progress.edit")
-	if not ok then return nil, why end
-	local me = NC():Me()
-	if not me then return nil, "NOT_READY" end
-	return L, me
-end
-
 -- Enters or corrects the first kill of a boss: `date` "YYYY-MM-DD", `faction` a site key (the guild's own when nil).
 -- Returns the PROGRESS_SET event, or nil and a code ("NOT_READY", a permission code, "NO_FACTION", "UNKNOWN_ENCOUNTER",
 -- "date", "FUTURE", "UNCHANGED", ...).
 function ProgressController:Set(encounterID, date, faction)
-	local L, me = editor(self)
-	if not L then return nil, me end
+	local L, code = LW().Ready(self:Ledger(), "progress.edit", true)
+	if not L then return nil, code end
 	faction = faction or self:FactionKey()
 	if not faction then return nil, "NO_FACTION" end
-	local event, why = ns.Progress.Set(L, { author = me, ts = now(), encounterID = encounterID, faction = faction,
-		date = date, today = today() }, gate())
+	local event, why = LW().SetFirstKill(L, { encounterID = encounterID, faction = faction, date = date, today = today() })
 	if not event then return nil, why end
 	log("info", "PROGRESS_SET", encounterID)
 	emit("PROGRESS_CHANGED", event)
@@ -119,12 +100,11 @@ end
 -- Removes the value entered by hand for a boss (the guild's own key when `faction` is nil). Returns the PROGRESS_SET
 -- event, or nil and a code ("NOTHING_TO_CLEAR", a permission code, ...).
 function ProgressController:Clear(encounterID, faction)
-	local L, me = editor(self)
-	if not L then return nil, me end
+	local L, code = LW().Ready(self:Ledger(), "progress.edit", true)
+	if not L then return nil, code end
 	faction = faction or self:FactionKey()
 	if not faction then return nil, "NO_FACTION" end
-	local event, why = ns.Progress.Clear(L, { author = me, ts = now(), encounterID = encounterID, faction = faction },
-		gate())
+	local event, why = LW().ClearFirstKill(L, { encounterID = encounterID, faction = faction })
 	if not event then return nil, why end
 	log("info", "PROGRESS_CLEARED", encounterID)
 	emit("PROGRESS_CHANGED", event)

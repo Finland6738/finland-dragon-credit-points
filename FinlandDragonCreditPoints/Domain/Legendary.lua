@@ -4,7 +4,7 @@
 -- A project is folded from three ledger events of the season, all through the permission gate of Ledger.Append
 -- (night.run, Domain/Permissions.lua):
 --   LEGENDARY_PROJECT_OPENED{name, item, pieces, builder?, queue?}   the project; its id is this event's id
---   LEGENDARY_PROJECT_PAID{ref, item, member, cost, award}           a chain piece awarded to `member` (`award` = the
+--   LEGENDARY_PROJECT_PAID{ref, item, member, cost, award, night?}   a chain piece awarded to `member` (`award` = the
 --                                                                    ITEM_AWARDED that charged the credits)
 --   LEGENDARY_PROJECT_CLOSED{ref, outcome, reason?}                  COMPLETED (the legendary is built) or ABANDONED
 -- `name` is the name the officers give the project (data, like a season's label), `item` the final item, `pieces` the
@@ -106,9 +106,9 @@ local LEGENDARY_TYPES = { LEGENDARY_PROJECT_OPENED = true, LEGENDARY_PROJECT_PAI
 --   { id, author, ts, season, name, item, pieces = {ids}, builder?, queue = {names}, open = bool,
 --     paid = { { id, ts, item, member, cost, award } }, voided = { same, for the PAIDs whose award was voided },
 --     outcome?, reason?, closedAt?, closedBy? }
--- The projects are read first, then their PAIDs and CLOSEDs in canonical order: a session stamps its events with its
--- own clock, so a PAID may sort before the OPENED of its project and still belongs to it. A PAID or a CLOSED for an
--- unknown project, or a PAID that sorts after the project's CLOSED, is ignored (the first CLOSED wins).
+-- The projects are read first, then their PAIDs and CLOSEDs in canonical order: up to 1.0.5 a session stamped its events with
+-- its own clock, and officers' clocks differ, so a PAID may sort before the OPENED of its project and still belongs to
+-- it. A PAID or a CLOSED for an unknown project, or a PAID that sorts after the project's CLOSED, is ignored (the first CLOSED wins).
 function Legendary.Projects(L, season)
 	local Lg = Ledger()
 	local list, byId, later = {}, {}, {}
@@ -267,8 +267,8 @@ local function openProject(L, ref)
 	return project
 end
 
--- Records a chain piece paid: LEGENDARY_PROJECT_PAID{ref, item, member, cost, award}. draft = { author, ts, ref (the
--- project), item (a piece of the project), member, cost, award? (the ITEM_AWARDED id) }. The event takes the project's
+-- Records a chain piece paid: LEGENDARY_PROJECT_PAID{ref, item, member, cost, award, night?}. draft = { author, ts, ref (the
+-- project), item (a piece of the project), member, cost, award? (the ITEM_AWARDED id), night? }. The event takes the project's
 -- season. Returns the stored event, or nil and a code: PROJECT_UNKNOWN, PROJECT_CLOSED, NOT_A_PIECE, or a Ledger.Append
 -- code.
 function Legendary.Pay(L, draft, opts)
@@ -282,7 +282,8 @@ function Legendary.Pay(L, draft, opts)
 	if not isPiece then return nil, "NOT_A_PIECE" end
 	return Ledger().Append(L, { author = draft.author, ts = draft.ts, season = project.season,
 		type = "LEGENDARY_PROJECT_PAID",
-		payload = { ref = project.id, item = draft.item, member = draft.member, cost = draft.cost, award = draft.award } }, opts)
+		payload = { ref = project.id, item = draft.item, member = draft.member, cost = draft.cost, award = draft.award,
+			night = draft.night } }, opts)
 end
 
 -- Closes a project: LEGENDARY_PROJECT_CLOSED{ref, outcome, reason?}. draft = { author, ts, ref, outcome (COMPLETED or

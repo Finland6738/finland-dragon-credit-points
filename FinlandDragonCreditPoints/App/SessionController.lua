@@ -54,7 +54,7 @@ local function C() return ns.Compat end
 local function emit(event, ...) if ns.Bus then ns.Bus:Emit(event, ...) end end
 local function log(level, code, ...) if ns.Log then ns.Log[level]("Session", code, ...) end end
 local function me() return ns.GuildRanks and ns.GuildRanks.Me() or nil end
-local function now() return C().Now() end
+local function now() return C().Now() end   -- the timers only: what is written has the time of the ledger's writer
 
 -- The inputs only the master looter gives (`by` is filled with the player's name).
 local ML_INPUTS = {
@@ -98,10 +98,6 @@ function SC:Store()
 	return data
 end
 
-local function gate()
-	return ns.PermissionService and ns.PermissionService:Gate() or nil
-end
-
 -- The council's membership for the state machine's VOTE (App/CouncilService.lua: the rank or the explicit list, and
 -- present in the raid); nil where the service is not loaded (every voter counts then).
 local function isCouncil()
@@ -119,8 +115,12 @@ local function legendaryPieces(self)
 	end
 end
 
+-- What the state machine needs besides the input: the ledger, the gate and the stamp of an award (App/LedgerWriter.lua), the
+-- council's members and the legendary pieces.
 function SC:Env()
-	return { ledger = self:Ledger(), opts = gate(), isCouncil = isCouncil(), legendary = legendaryPieces(self) }
+	local env = ns.LedgerWriter.SessionEnv(self:Ledger())
+	env.isCouncil, env.legendary = isCouncil(), legendaryPieces(self)
+	return env
 end
 
 -- Adopts the saved session after a /reload, a disconnection or a guild change: hosts it, attaches the roll listener,

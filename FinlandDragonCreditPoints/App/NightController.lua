@@ -71,8 +71,6 @@ function NightController:Me()
 	return ns.GuildRanks and ns.GuildRanks.Me()
 end
 
-local function now() return ns.Compat.ServerTime() end
-
 -- The realm's day as "YYYY-MM-DD" (what the site shows).
 local function today() return ns.Nights.FormatDay(ns.Compat.ServerDay()) end
 
@@ -89,11 +87,6 @@ function NightController:Current()
 	return ns.Nights.Current(L, s.id)
 end
 
--- The trust gate for the writes (the permission service's, nil in a client without it).
-local function gate()
-	return ns.PermissionService and ns.PermissionService:Gate() or nil
-end
-
 -- May the player use permission `p` now? true, or false and a code ("PENDING" while the guild roster loads, "NOT_IN_GUILD",
 -- "RANK_TOO_LOW", "NOT_GM"). A client without the permission service answers true.
 function NightController:Can(p)
@@ -107,17 +100,10 @@ function NightController:IsRunner(night)
 	return night ~= nil and me ~= nil and (night.author == me or night.ml == me)
 end
 
+local function LW() return ns.LedgerWriter end
+
 -- The common start of a write: the ledger, the open season, the right to run a night. Returns L, season id or nil, code.
-local function writer(self)
-	local L = self:Ledger()
-	if not L then return nil, "NOT_READY" end
-	local s = ns.Season.Current(L)
-	if not s then return nil, "NO_SEASON" end
-	local ok, why = self:Can("night.run")
-	if not ok then return nil, why end
-	if not self:Me() then return nil, "NOT_READY" end
-	return L, s.id
-end
+local function writable(self) return LW().Ready(self:Ledger(), "night.run") end
 
 ---------------------------------------------------------------------------------------------------------------------
 -- Opening and closing
@@ -138,7 +124,7 @@ end
 -- "NIGHT_ALREADY_OPEN", "NOT_MEMBER" (a benched name is not in the pool), "READ_ONLY" or a Ledger code.
 function NightController:Open(args)
 	args = args or {}
-	local L, season = writer(self)
+	local L, season = writable(self)
 	if not L then return nil, season end
 	local instanceID, difficulty = args.instanceID, args.difficulty
 	if instanceID == nil or difficulty == nil then
@@ -158,21 +144,19 @@ function NightController:Open(args)
 			bench[#bench + 1] = main
 		end
 	end
-	local ts = now()
 	local eventID = args.eventID
 	if eventID == nil and ns.Calendar then
 		local found = ns.Calendar.FindRaidEvent(ns.Compat.ServerDay())
 		eventID = found and found.eventID or nil
 	end
-	local event, why = ns.Nights.Open(L, { author = self:Me(), ts = ts, season = season, date = today(),
-		instanceID = instanceID, difficulty = difficulty, faction = ns.Compat.Player.Faction(), ml = args.ml,
-		eventID = eventID }, gate())
+	local event, why = LW().OpenNight(L, { date = today(), instanceID = instanceID, difficulty = difficulty,
+		faction = ns.Compat.Player.Faction(), ml = args.ml, eventID = eventID })
 	if not event then return nil, why end
 	local night = ns.Nights.Get(L, event.id)
 	log("info", "NIGHT_OPENED", ns.Log and ns.Log.Plain(night.difficulty), night.size)
 	self.group[night.id] = nil
 	if #bench > 0 then
-		local _, code = ns.Nights.SetLineup(L, { author = self:Me(), ts = ts, season = season, bench = bench }, gate())
+		local _, code = LW().SetLineup(L, { bench = bench })
 		if code and code ~= "NO_CHANGE" then log("warn", "BENCH_REFUSED", ns.Log and ns.Log.Plain(code)) end
 	end
 	emit("NIGHT_OPENED", night)
@@ -183,12 +167,12 @@ end
 -- Closes the open night after a last read of the group. Returns the night record (closed), or nil and a code:
 -- "NOT_READY", "NO_SEASON", a permission code, "NO_NIGHT_OPEN", "READ_ONLY" or a Ledger code.
 function NightController:Close()
-	local L, season = writer(self)
+	local L, season = writable(self)
 	if not L then return nil, season end
 	local night = ns.Nights.Current(L, season)
 	if not night then return nil, "NO_NIGHT_OPEN" end
 	if self:IsRunner(night) then self:Sync() end
-	local event, why = ns.Nights.Close(L, { author = self:Me(), ts = now(), season = season }, gate())
+	local event, why = LW().CloseNight(L)
 	if not event then return nil, why end
 	self.group[night.id] = nil
 	local closed = ns.Nights.Get(L, night.id)
@@ -211,14 +195,13 @@ end
 -- Returns the LINEUP_CHANGED event, or nil and a code ("NO_NIGHT_OPEN", "NOT_MEMBER", "NO_CHANGE", "BAD_STATE", ...).
 function NightController:SetState(name, state)
 	if not ns.Nights.STATES[state] then return nil, "BAD_STATE" end
-	local L, season = writer(self)
+	local L, season = writable(self)
 	if not L then return nil, season end
 	local night = ns.Nights.Current(L, season)
 	if not night then return nil, "NO_NIGHT_OPEN" end
 	local main = mainOf(ns.Roster.State(L, season), name)
 	if not main then return nil, "NOT_MEMBER" end
-	local event, why = ns.Nights.SetLineup(L, { author = self:Me(), ts = now(), season = season,
-		[state:lower()] = { main } }, gate())
+	local event, why = LW().SetLineup(L, { [state:lower()] = { main } })
 	if not event then return nil, why end
 	emit("NIGHT_LINEUP_CHANGED", night, event)
 	return event
@@ -232,15 +215,14 @@ function NightController:Bench(name) return self:SetState(name, "BENCH") end
 -- Writes a self-bench for `name` (a pool main or an alt) in the open night: the runner's side of a player's request.
 -- Returns the LINEUP_CHANGED event, or nil and a code ("NO_NIGHT_OPEN", "NOT_RUNNER", "NOT_MEMBER", "NO_CHANGE", ...).
 function NightController:RecordSelfBench(name)
-	local L, season = writer(self)
+	local L, season = writable(self)
 	if not L then return nil, season end
 	local night = ns.Nights.Current(L, season)
 	if not night then return nil, "NO_NIGHT_OPEN" end
 	if not self:IsRunner(night) then return nil, "NOT_RUNNER" end
 	local main = mainOf(ns.Roster.State(L, season), name)
 	if not main then return nil, "NOT_MEMBER" end
-	local event, why = ns.Nights.SetLineup(L, { author = self:Me(), ts = now(), season = season, bench = { main },
-		selfBench = true }, gate())
+	local event, why = LW().SetLineup(L, { bench = { main }, selfBench = true })
 	if not event then return nil, why end
 	log("info", "SELF_BENCH")
 	emit("NIGHT_LINEUP_CHANGED", night, event)
@@ -297,7 +279,7 @@ end
 -- The night the penalties are about: `id`, else the newest closed night of the open season. Returns L, season id, night
 -- or nil and a code.
 local function absenceNight(self, id)
-	local L, season = writer(self)
+	local L, season = writable(self)
 	if not L then return nil, season end
 	local night
 	if id then
@@ -347,9 +329,8 @@ function NightController:ApplyAbsences(args)
 		for _, e in ipairs(p.entries) do if want[e.member] then entries[#entries + 1] = e end end
 	end
 	if #entries == 0 then return {}, {} end
-	local L, season = self:Ledger(), p.night.season
-	local written, refused = ns.Absence.Apply(L, { author = self:Me(), ts = now(), season = season, night = p.night.id,
-		entries = entries }, gate())
+	local written, refused = LW().ApplyAbsences(self:Ledger(), { night = p.night.id, entries = entries })
+	if not written then return nil, refused end
 	for _, r in ipairs(refused) do log("warn", "ABSENCE_REFUSED", ns.Log and ns.Log.Plain(r.code)) end
 	if #written > 0 then emit("NIGHT_ABSENCES_APPLIED", p.night, written) end
 	return written, refused
@@ -358,7 +339,7 @@ end
 -- The master looter's decision: benches a whole list in one lineup change (names are pool mains or alts). Returns the
 -- LINEUP_CHANGED event, or nil and a code ("NO_NIGHT_OPEN", "NOT_MEMBER", "NO_CHANGE", ...).
 function NightController:ApplyBench(names)
-	local L, season = writer(self)
+	local L, season = writable(self)
 	if not L then return nil, season end
 	local night = ns.Nights.Current(L, season)
 	if not night then return nil, "NO_NIGHT_OPEN" end
@@ -368,7 +349,7 @@ function NightController:ApplyBench(names)
 		if not main then return nil, "NOT_MEMBER" end
 		bench[#bench + 1] = main
 	end
-	local event, why = ns.Nights.SetLineup(L, { author = self:Me(), ts = now(), season = season, bench = bench }, gate())
+	local event, why = LW().SetLineup(L, { bench = bench })
 	if not event then return nil, why end
 	emit("NIGHT_LINEUP_CHANGED", night, event)
 	return event
@@ -384,7 +365,7 @@ end
 -- night. Returns the LINEUP_CHANGED event, or nil and a code: "NO_NIGHT_OPEN", "NOT_RUNNER", "NOT_IN_RAID",
 -- "NO_CHANGE", or a permission / ledger code.
 function NightController:Sync(snapshot)
-	local L, season = writer(self)
+	local L, season = writable(self)
 	if not L then return nil, season end
 	local night = ns.Nights.Current(L, season)
 	if not night then return nil, "NO_NIGHT_OPEN" end
@@ -400,7 +381,7 @@ function NightController:Sync(snapshot)
 	end
 	local before = self.group[night.id]
 	local states = ns.Nights.Lineup(L, night.id)
-	local draft = { author = self:Me(), ts = now(), season = season, raid = {}, absent = {} }
+	local draft = { raid = {}, absent = {} }
 	for main in pairs(present) do
 		local s = states[main]
 		if s ~= "RAID" then
@@ -415,7 +396,7 @@ function NightController:Sync(snapshot)
 		end
 		self.group[night.id] = present
 	end
-	local event, why = ns.Nights.SetLineup(L, draft, gate())
+	local event, why = LW().SetLineup(L, draft)
 	if not event then return nil, why end
 	log("debug", "LINEUP", #(event.payload.raid or {}), #(event.payload.bench or {}), #(event.payload.absent or {}), unknown)
 	emit("NIGHT_LINEUP_CHANGED", night, event)
@@ -436,7 +417,7 @@ end
 -- "OTHER_INSTANCE", "ALREADY_KILLED", a permission or ledger code).
 function NightController:OnEncounterEnd(info)
 	if type(info) ~= "table" or not info.success then return nil, "NOT_A_KILL" end
-	local L, season = writer(self)
+	local L, season = writable(self)
 	if not L then return nil, season end
 	local night = ns.Nights.Current(L, season)
 	if not night then return nil, "NO_NIGHT_OPEN" end
@@ -451,9 +432,8 @@ function NightController:OnEncounterEnd(info)
 		instanceID = inst.instanceID
 	end
 	self:Sync()   -- the lineup of the kill: the group as it is now, before the kill is written
-	local ts = now()
-	local event, why = ns.Nights.Kill(L, { author = self:Me(), ts = ts, season = season, encounterID = info.encounterID,
-		difficulty = info.difficultyID, size = info.groupSize, time = ts, date = today(), instanceID = instanceID }, gate())
+	local event, why = LW().RecordKill(L, { encounterID = info.encounterID, difficulty = info.difficultyID,
+		size = info.groupSize, date = today(), instanceID = instanceID })
 	if not event then
 		if why ~= "ALREADY_KILLED" then log("warn", "KILL_REFUSED", ns.Log and ns.Log.Plain(why)) end
 		return nil, why

@@ -26,7 +26,6 @@ local function log(level, code, ...) if ns.Log then ns.Log[level]("Settings", co
 local function emit(event, ...) if ns.Bus then ns.Bus:Emit(event, ...) end end
 local function NC() return ns.NightController end
 local function PS() return ns.PermissionService end
-local function gate() return PS() and PS():Gate() or nil end
 
 -- The personal settings of the profile, in the order of the window.
 SettingsController.PERSONAL = { "theme", "fontSource", "effects", "animations", "sounds", "guildLanguage" }
@@ -91,27 +90,16 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- Writing the rules and the permissions
 
--- Checks the player may write: the ledger, the player's name, the GM's right. Returns L, me or nil and a code.
-local function writer(self)
-	local L = self:Ledger()
-	if not L then return nil, "NOT_READY" end
-	local ok, why = self:CanConfigure()
-	if not ok then return nil, why end
-	local me = NC():Me()
-	if not me then return nil, "NOT_READY" end
-	return L, me
-end
-
 -- Writes `rules` (a whole configuration, the draft the window edited) as a CONFIG_CHANGED. opts = { confirmed = bool, preset? }.
 -- Returns the event, or nil and a code: "NOT_READY", "PENDING", "NOT_IN_GUILD", "NOT_GM", "RULES:<field>" (invalid),
 -- "UNCHANGED", "CONFIRM_REQUIRED" (a season is open and the GM has not confirmed) or a ledger code.
 function SettingsController:ApplyRules(rules, opts)
 	opts = opts or {}
-	local L, me = writer(self)
-	if not L then return nil, me end
+	local L, code = ns.LedgerWriter.Ready(self:Ledger(), "config.rules", true)
+	if not L then return nil, code end
 	local changed = #self:RulesDiff(rules)
-	local event, why = ns.Rules.Change(L, { author = me, ts = ns.Compat.ServerTime(), rules = rules,
-		preset = opts.preset, confirmed = opts.confirmed == true }, gate())
+	local event, why = ns.LedgerWriter.ChangeRules(L, { rules = rules, preset = opts.preset,
+		confirmed = opts.confirmed == true })
 	if not event then return nil, why end
 	log("info", "RULES_CHANGED", changed)
 	emit("SETTINGS_RULES_CHANGED", event)
@@ -121,10 +109,9 @@ end
 -- Writes the permission table `t` as a PERMISSIONS_CHANGED (same codes as ApplyRules, "TABLE:<code>" for an invalid one).
 function SettingsController:ApplyPermissions(t, opts)
 	opts = opts or {}
-	local L, me = writer(self)
-	if not L then return nil, me end
-	local event, why = ns.Permissions.Change(L, { author = me, ts = ns.Compat.ServerTime(), table = t,
-		confirmed = opts.confirmed == true }, gate())
+	local L, code = ns.LedgerWriter.Ready(self:Ledger(), "config.permissions", true)
+	if not L then return nil, code end
+	local event, why = ns.LedgerWriter.ChangePermissions(L, { table = t, confirmed = opts.confirmed == true })
 	if not event then return nil, why end
 	log("info", "PERMISSIONS_CHANGED")
 	emit("SETTINGS_PERMISSIONS_CHANGED", event)

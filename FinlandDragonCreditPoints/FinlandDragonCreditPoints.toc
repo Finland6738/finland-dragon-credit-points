@@ -75,6 +75,7 @@ Adapters\LootSource.lua
 Adapters\RollListener.lua
 Adapters\MasterLoot.lua
 App\PermissionService.lua
+App\LedgerWriter.lua
 App\SettingsController.lua
 App\NightController.lua
 App\RosterController.lua

@@ -24,7 +24,7 @@ local type, ipairs, tonumber = type, ipairs, tonumber
 local function NC() return ns.NightController end
 local function log(level, code, ...) if ns.Log then ns.Log[level]("Season", code, ...) end end
 local function emit(event, ...) if ns.Bus then ns.Bus:Emit(event, ...) end end
-local function gate() return ns.PermissionService and ns.PermissionService:Gate() or nil end
+local function LW() return ns.LedgerWriter end
 
 SeasonController.METHODS = { "average", "median", "min", "zero", "fixed" }   -- the late-join methods (Domain/Members.lua)
 
@@ -53,16 +53,8 @@ function SeasonController:NextId()
 	return "S" .. n
 end
 
--- Checks the player may write: the ledger, the player's name, the permission. Returns L, me or nil and a code.
-local function writer(self)
-	local L = self:Ledger()
-	if not L then return nil, "NOT_READY" end
-	local ok, why = self:CanManage()
-	if not ok then return nil, why end
-	local me = NC():Me()
-	if not me then return nil, "NOT_READY" end
-	return L, me
-end
+-- The ledger when the player may write in it now, or nil and a code.
+local function writable(self) return LW().Ready(self:Ledger(), "season.manage", true) end
 
 -- Opens a season. args = { confirmed, label?, instances = { { id, size } }, startCredits?, lateJoin? = method,
 -- band? = { min, max } }.
@@ -71,8 +63,8 @@ end
 -- "RULES:<field>" (the late-join rule was refused), "BAND" or a Ledger code.
 function SeasonController:Open(args)
 	args = args or {}
-	local L, me = writer(self)
-	if not L then return nil, me end
+	local L, code = writable(self)
+	if not L then return nil, code end
 	if args.confirmed ~= true then return nil, "CONFIRM_REQUIRED" end
 	if ns.Season.Current(L) then return nil, "SEASON_ALREADY_OPEN" end
 	local pack = {}
@@ -100,16 +92,14 @@ function SeasonController:Open(args)
 		if not ns.Members.METHODS[method] then return nil, "LATE_JOIN" end
 		if method ~= rules.members.lateJoin.method then
 			rules.members.lateJoin.method = method
-			local _, why = ns.Rules.Change(L, { author = me, ts = ns.Compat.ServerTime(), rules = rules, confirmed = true }, gate())
+			local _, why = LW().ChangeRules(L, { rules = rules, confirmed = true })
 			if why then return nil, why end
 		end
 	end
-	local event, why = ns.Season.Open(L, { author = me, ts = ns.Compat.ServerTime(), season = self:NextId(), label = label,
-		instances = pack, startCredits = start }, nil, gate())
+	local event, why = LW().OpenSeason(L, { season = self:NextId(), label = label, instances = pack, startCredits = start })
 	if not event then return nil, why end
 	if band then
-		local _, bandWhy = ns.Season.SetBand(L, { author = me, ts = ns.Compat.ServerTime(), season = event.season, min = band.min,
-			max = band.max }, gate())
+		local _, bandWhy = LW().SetSeasonBand(L, { min = band.min, max = band.max })
 		if bandWhy then log("warn", "SEASON_BAND_REFUSED", bandWhy) end
 	end
 	local season = ns.Season.Get(L, event.season)
@@ -122,14 +112,14 @@ end
 -- "CONFIRM_REQUIRED", "NOT_READY", a permission code, "NO_SEASON", "READ_ONLY" or a Ledger code.
 function SeasonController:Close(args)
 	args = args or {}
-	local L, me = writer(self)
-	if not L then return nil, me end
+	local L, code = writable(self)
+	if not L then return nil, code end
 	if args.confirmed ~= true or args.confirmedAgain ~= true then return nil, "CONFIRM_REQUIRED" end
 	local s = ns.Season.Current(L)
 	if not s then return nil, "NO_SEASON" end
 	local night = ns.Nights and ns.Nights.Current(L, s.id)
 	if night then return nil, "NIGHT_OPEN" end
-	local event, why = ns.Season.Close(L, { author = me, ts = ns.Compat.ServerTime(), season = s.id }, gate())
+	local event, why = LW().CloseSeason(L)
 	if not event then return nil, why end
 	local closed = ns.Season.Get(L, s.id)
 	log("info", "SEASON_CLOSED")
@@ -141,13 +131,12 @@ end
 -- a code: "CONFIRM_REQUIRED", "NOT_READY", a permission code, "NO_SEASON", "BAND", "UNCHANGED" or a Ledger code.
 function SeasonController:SetBand(args)
 	args = args or {}
-	local L, me = writer(self)
-	if not L then return nil, me end
+	local L, code = writable(self)
+	if not L then return nil, code end
 	if args.confirmed ~= true then return nil, "CONFIRM_REQUIRED" end
 	local s = ns.Season.Current(L)
 	if not s then return nil, "NO_SEASON" end
-	local event, why = ns.Season.SetBand(L, { author = me, ts = ns.Compat.ServerTime(), season = s.id, min = args.min,
-		max = args.max }, gate())
+	local event, why = LW().SetSeasonBand(L, { min = args.min, max = args.max })
 	if not event then return nil, why end
 	local season = ns.Season.Get(L, s.id)
 	log("info", "SEASON_BAND_SET", season.band.min, season.band.max)

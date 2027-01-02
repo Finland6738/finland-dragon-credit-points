@@ -22,11 +22,8 @@ local type, ipairs, tostring, tonumber = type, ipairs, tostring, tonumber
 
 local function L() return ns.L end
 local function emit(event, ...) if ns.Bus then ns.Bus:Emit(event, ...) end end
-local function me() return ns.GuildRanks and ns.GuildRanks.Me() or nil end
 local function SC() return ns.SessionController end
 local function ledger() return SC() and SC():Ledger() or nil end
-local function gate() return ns.PermissionService and ns.PermissionService:Gate() or nil end
-local function serverNow() return ns.Compat and ns.Compat.ServerTime() or 0 end
 
 -- The rules' `priority` section in force (the guild's rules; the presets without a ledger).
 function BS:Rules()
@@ -57,9 +54,7 @@ end
 
 -- Records the sale of the bank item `ref` (its ITEM_AWARDED id) for `copper`. Returns the event, or nil and a code.
 function BS:RecordSale(ref, copper)
-	local Lg, author = ledger(), me()
-	if not Lg or not author then return nil, "NOT_READY" end
-	local e, code = ns.GuildBank.RecordSale(Lg, { author = author, ts = serverNow(), ref = ref, copper = copper }, gate())
+	local e, code = ns.LedgerWriter.RecordSale(ledger(), { ref = ref, copper = copper })
 	if not e then return nil, code end
 	emit("BANK_CHANGED", e)
 	return e

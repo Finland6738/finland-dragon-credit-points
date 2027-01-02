@@ -127,11 +127,7 @@ function BackupService:ImportConfig(text, args)
 	local preview, code = self:PreviewConfig(text)
 	if not preview then return nil, code end
 	if #preview.changes == 0 then return nil, "UNCHANGED" end
-	local me = NC():Me()
-	if not me then return nil, "NOT_READY" end
-	local gate = ns.PermissionService and ns.PermissionService:Gate() or nil
-	local e, err = ns.Rules.Change(L, { author = me, ts = now(), rules = preview.rules, preset = preview.preset,
-		confirmed = true }, gate)
+	local e, err = ns.LedgerWriter.ChangeRules(L, { rules = preview.rules, preset = preview.preset, confirmed = true })
 	if not e then return nil, err end
 	log("info", "CONFIG_IMPORTED", #preview.changes)
 	emit("CONFIG_IMPORTED", e)
@@ -173,12 +169,6 @@ function BackupService:PreviewRestore(text)
 	return B().Preview(L, data)
 end
 
--- The gate of a restore: events whose author the rank history never saw are vouched for by the restorer, as in the sync.
-local function restoreGate(me)
-	if ns.Sync and ns.Sync.Gate and ns.PermissionService then return ns.Sync:Gate(me) end
-	return ns.PermissionService and ns.PermissionService:Gate() or nil
-end
-
 -- Restores a backup or an archive string (season.manage, args.confirmed). A merge: nothing is removed or overwritten.
 -- Returns the report { added, duplicate, compacted, gone, refused, pending, invalid, conflict }, or nil and a code.
 function BackupService:Restore(text, args)
@@ -192,16 +182,13 @@ function BackupService:Restore(text, args)
 	if not data then return nil, code end
 	local me = NC():Me()
 	if not me then return nil, "NOT_READY" end
-	local gate = restoreGate(me)
+	-- a merge, not a write: events whose author the rank history never saw are vouched for by the restorer, as in the sync
+	local trust = ns.Sync and ns.Sync:Gate(me) or nil
 	local report, err = B().Restore(L, data, {
-		merge = function(ledger, events)
-			if ns.PermissionService then return ns.PermissionService:Merge(ledger, events, gate) end
-			return ns.Ledger.Merge(ledger, events, gate)
-		end,
+		merge = function(ledger, events) return ns.PermissionService:Merge(ledger, events, trust) end,
 	})
 	if not report then return nil, err end
-	local audit, aerr = B().RecordRestore(L, { author = me, ts = now(), data = data, report = report },
-		ns.PermissionService and ns.PermissionService:Gate() or nil)
+	local audit, aerr = ns.LedgerWriter.RecordRestore(L, { data = data, report = report })
 	if not audit then log("warn", "RESTORE_AUDIT", tostring(aerr)) end
 	report.audit = audit
 	log("info", "RESTORED", report.added, report.gone)
@@ -243,10 +230,7 @@ function BackupService:Compact(season, args)
 	if not ok then return nil, why end
 	if not self.archived[season] then return nil, "ARCHIVE_FIRST" end
 	if args.confirmed ~= true or args.confirmedAgain ~= true then return nil, "CONFIRM_REQUIRED" end
-	local me = NC():Me()
-	if not me then return nil, "NOT_READY" end
-	local e, removed = B().Compact(L, { author = me, ts = now(), season = season },
-		ns.PermissionService and ns.PermissionService:Gate() or nil)
+	local e, removed = ns.LedgerWriter.CompactSeason(L, { season = season })
 	if not e then return nil, removed end
 	log("info", "COMPACTED", removed)
 	emit("LEDGER_COMPACTED", season, removed)

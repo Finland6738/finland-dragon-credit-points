@@ -1619,6 +1619,15 @@ Core / Net         Init · Compat · Bus · Config (AceDB) · Log · Locale · C
 Regola: **Domain non chiama mai il gioco**. Riceve dati, restituisce decisioni. È lì che stanno le regole del
 regolamento, ed è lì che i test offline (stesso impianto `lupa` di Accord) proteggono la gilda da regressioni.
 
+**Una sola porta per scrivere il registro (M11-1, [ADR 0016](adr/0016-one-door-to-write-the-ledger.md)).** In `App/` scrive
+solo `App/LedgerWriter.lua`. Chi chiama dà il registro e il contenuto dell'evento; autore, ora del server, season aperta e
+cancello dei permessi li mette lo scrittore, e chi chiama non può sceglierli. Le regole di ogni evento restano nel dominio.
+Per chi entra nel pool lo scrittore passa anche le regole in vigore (`members`), e l'anteprima del roster le legge dalla
+stessa funzione. La sessione di loot riceve da lui il cancello e l'ora e la serata dell'assegnazione (`SessionEnv`); il suo
+orologio (`Compat.Now`, secondi dall'avvio del client) serve solo ai timer. Un'ora che non è una data viene rifiutata (`ts`);
+un merge (sincronizzazione, ripristino) accetta invece ciò che hanno scritto gli altri. Un test legge i sorgenti e fallisce
+se un altro file di `App/` o `UI/` costruisce un cancello, scrive nel registro o firma un evento. Non verificato in gioco.
+
 ### 8.2 Struttura del repository proposta
 
 ```
@@ -1645,7 +1654,7 @@ tools/ check_docs.py, build/release
 - `FinlandDragonCreditPointsCharDB` (personaggio): posizione finestre, spec dichiarata, wishlist, pesi personali.
 - **Registro (ledger)**: lista di eventi immutabili `{id, ts, author, season, type, payload}`. Tipi principali:
   `SEASON_OPENED`, `MEMBER_JOINED`, `MEMBER_LINKED_ALT`, `NIGHT_OPENED/CLOSED`, `LINEUP_CHANGED`, `ROSTER_CHANGED`,
-  `ENCOUNTER_KILLED`, `DROP_SEEN`, `ITEM_AWARDED{cost, response, reason?}`, `AWARD_VOIDED{ref, reason}`,
+  `ENCOUNTER_KILLED`, `DROP_SEEN`, `ITEM_AWARDED{cost, response, reason?, night?}`, `AWARD_VOIDED{ref, reason}`,
   `CREDITS_ADJUSTED{delta, reason}`, `LEGENDARY_PROJECT_*`, `BANK_ITEM_SOLD{ref, copper}` (M5-7), `CONFIG_CHANGED`.
   I crediti sono la somma degli eventi della season; uno snapshot periodico evita di ricalcolare tutto.
 - **Come è fatto (M2-3).** `Domain/Ledger.lua`, Lua puro. Ogni evento è `{id, author, seq, ts, season, type, v, payload}`:
@@ -2111,3 +2120,12 @@ l'indice è [`ROADMAP.md`](../ROADMAP.md).
     [site-export.md](specs/site-export.md) §8): niente costi negativi (il controllo del sito li rifiuta), crediti
     iniziali come righe sintetiche finché `start` non esiste. Costruito in M6-4: l'opzione è la chiave `site.extended`
     delle regole (spenta, in nessuna finestra); la issue resta aperta.
+11. **Assegnazioni già scritte con l'orologio sbagliato** ([issue #96](https://github.com/Finland6738/finland-dragon-credit-points/issues/96)):
+    **default reversibile (02/01/2027, M11-1)**: gli eventi salvati restano come sono. Contano nei totali ma in nessuna
+    serata; solo le assegnazioni nuove hanno l'ora del server e la serata. Su WoW Forever non ce ne sono: fino alla 1.0.5 lì
+    nessuno poteva scrivere il registro ([ADR 0014](adr/0014-names-of-players-without-realms.md)). Restano possibili dopo una
+    lettura corretta o un evento che le colleghi alla loro serata.
+12. **Ingressi già scritti con la media invece del metodo delle regole** ([issue #103](https://github.com/Finland6738/finland-dragon-credit-points/issues/103)):
+    **default reversibile (02/01/2027, M11-1)**: gli eventi salvati restano come sono, solo i nuovi ingressi seguono le
+    regole. Anche qui su WoW Forever non ce ne sono. Restano possibili dopo una correzione per membro
+    (`CREDITS_ADJUSTED`) o un elenco che il GM rivede.

@@ -342,6 +342,65 @@ describe("the officers add players", function()
 		eq(#RC():Pool().undeclared, 2)
 	end)
 
+	-- M11-1 (#103): the rules of the guild say how a late joiner starts, in each of the four ways in. The pool has 0, 4
+	-- and 8 credits and everybody has played the night: the average would be 4.
+	local function patto()
+		local L = FDCP.Ledger.New()
+		local A = mfull("Aurel")
+		assert(FDCP.Season.Open(L, { author = A, ts = 1, season = "S1", instances = { { id = 409, size = 40 } } }))
+		local pool = { { "Aurel", 73, 0 }, { "Bryn", 65, 4 }, { "Testchar", 73, 8 } }
+		for i, m in ipairs(pool) do
+			assert(FDCP.Roster.Join(L, { author = A, ts = 1 + i, season = "S1", member = mfull(m[1]), faction = "Horde", ms1 = m[2] }))
+		end
+		assert(FDCP.Nights.Open(L, { author = A, ts = 10, season = "S1", date = "2026-01-01", instanceID = 409, difficulty = "normal" }))
+		assert(FDCP.Nights.SetLineup(L, { author = A, ts = 11, season = "S1", raid = { A, mfull("Bryn"), mfull("Testchar") } }))
+		assert(FDCP.Nights.Kill(L, { author = A, ts = 12, season = "S1", encounterID = 663, instanceID = 409 }))
+		assert(FDCP.Nights.Close(L, { author = A, ts = 13, season = "S1" }))
+		for _, m in ipairs(pool) do
+			if m[3] > 0 then
+				assert(FDCP.Council.Adjust(L, { author = A, ts = 14, season = "S1", member = mfull(m[1]), delta = m[3], reason = "MISTAKE" }))
+			end
+		end
+		FDCP.NightController:Bind(L)
+		Mock.group.Set({ raid = true, members = { { name = "Corin", inGuild = true, class = "PRIEST" } } })
+		Mock.Advance(3)
+		return L
+	end
+	local function startsAt(e, credits, rule)
+		eq(e.type, "MEMBER_JOINED"); eq(e.payload.rule, rule); eq(e.payload.initialCredits, credits)
+	end
+
+	it("under the Patto rules a late joiner starts with the fewest credits, whichever way they come in", function()
+		patto()
+		local value, rule = RC():JoinCredits(mfull("Edda"))
+		eq(value, 0, "the preview"); eq(rule, "MIN")
+		startsAt(assert(RC():AddMember(mfull("Edda"), { class = "DRUID", ms1 = 105 })), 0, "MIN")
+		patto()
+		local added = assert(RC():AddRaid())
+		eq(#added, 1); startsAt(added[1], 0, "MIN")
+		patto()
+		local req = assert(RC():RequestJoin({ member = mfull("Dara"), from = mfull("Dara"), class = "MAGE", ms1 = 63 }))
+		startsAt(assert(RC():Approve(req.id)), 0, "MIN")
+	end)
+
+	it("another method in the guild's rules changes the preview and the three writes alike", function()
+		local function median()
+			local L = patto()
+			local rules = FDCP.Rules.Current(L)
+			rules.members.lateJoin.method = "median"
+			assert(FDCP.Rules.Change(L, { author = mfull("Aurel"), ts = 20, rules = rules, confirmed = true }))
+		end
+		median()
+		local value, rule = RC():JoinCredits(mfull("Edda"))
+		eq(value, 4); eq(rule, "MEDIAN")
+		startsAt(assert(RC():AddMember(mfull("Edda"), { class = "DRUID", ms1 = 105 })), 4, "MEDIAN")
+		median()
+		startsAt(assert(RC():AddRaid())[1], 4, "MEDIAN")
+		median()
+		local req = assert(RC():RequestJoin({ member = mfull("Dara"), from = mfull("Dara"), class = "MAGE", ms1 = 63 }))
+		startsAt(assert(RC():Approve(req.id)), 4, "MEDIAN")
+	end)
+
 	it("a member cannot add anybody", function()
 		bound()
 		Mock.guild.SetMyRank(3)
