@@ -735,6 +735,72 @@ for _, case in ipairs({ { "enUS" }, { "itIT" }, { "enUS", true }, { "itIT", true
 	end)
 end
 
+-- The officers' dialogs that change the roster (M11-2b): the edit form on a druid (four specs), the lists and the confirmations.
+for _, case in ipairs({ { "enUS" }, { "itIT" }, { "enUS", true }, { "itIT", true } }) do
+	local locale, noRealms = case[1], case[2]
+	describe("the dialogs that change the roster in " .. locale .. (noRealms and " without realms" or ""), function()
+		local function named(a, b) return noRealms and a .. " " .. b or a end
+		local MAIN, ALT, OTHER = named("Wilhelmina", "Wintermantle"), named("Bartholomew", "Thunderstone"), named("Maximilian", "Silvermoon")
+		before_boot(function(M)
+			setup(locale, 0)(M)
+			if noRealms then M.player.realm, M.player.surname = "", "Wintermantle" end
+			M.guild.Set({ name = "Keepers", ranks = RANKS, myRank = 0, members = { { name = MAIN, rank = 3, class = "DRUID" },
+				{ name = ALT, rank = 3, class = "WARLOCK" }, { name = OTHER, rank = 3, class = "PALADIN" } } })
+		end)
+
+		it("have no overlap and nothing outside them", function()
+			Mock.Advance(20)
+			local MW, RW, RC, F, found = FDCP.MainWindow, FDCP.RosterWindow, FDCP.RosterController, FDCP.RosterForms, {}
+			local fullName = FDCP.Compat.FullName
+			assert(FDCP.SeasonController:Open({ confirmed = true, label = "S 1", instances = { { id = 409, size = 40 } } }))
+			assert(RC:AddMember(MAIN, { class = "DRUID", ms1 = 102, ms2 = 103, os = 105, avail = { "MON", "WED", "SUN" }, note = "late" }))
+			assert(RC:AddMember(OTHER, { class = "PALADIN", ms1 = 65 }))
+			assert(RC:Approve(assert(RC:RequestAlt({ alt = fullName(ALT), main = fullName(MAIN) })).id))
+			assert(RC:SetStatus(fullName(OTHER), "INACTIVE"))
+			for _, size in ipairs({ "min", "default" }) do
+				MW:Open("roster")
+				MW.frame:SetSize(SIZES[size][1], SIZES[size][2])
+				RW.root.sub:Select("pool")
+				sized(MW.frame)
+				local function check(d, what)
+					Mock.FinishAnimations()
+					local where = ("%s %s %s"):format(locale, size, what)
+					truthy(d:IsShown(), where)
+					local page, card = rect(MW.frame), rect(d.card)
+					if not inside(card, page) then found[#found + 1] = where .. ": the card is outside the window" end
+					for _, p in ipairs(problems(d.card, where)) do found[#found + 1] = p end
+				end
+				check(assert(F:OpenEdit()), "edit, nobody chosen")
+				check(assert(F:OpenEdit(fullName(OTHER))), "edit, who is out")
+				F.form.status:Click()
+				check(F.confirm, "bring back")
+				F.confirm.cancel:Click(); Mock.FinishAnimations()
+				check(assert(F:OpenEdit(fullName(MAIN))), "edit")
+				F.form.error = RW.ErrorText("DUPLICATE_SPEC"); F:UpdateForm(); F.form.error = nil
+				check(F.form, "edit, refused")
+				F.form.status:Click()
+				check(F.confirm, "take out")
+				F.confirm.cancel:Click(); Mock.FinishAnimations()
+				F.form.unlink:Click()
+				check(F.pick, "unlink")
+				F.pick.cancel:Click(); Mock.FinishAnimations()
+				truthy(F.form:IsShown(), "back to the member")
+				F.form.main:Click()
+				for _, new in ipairs({ ALT, OTHER }) do
+					truthy(F.pick.list:Select(fullName(new)))
+					check(F.pick, "change main")
+					F.pick.ok:Click()
+					check(F.confirm, "change main, confirmation")
+					F.confirm.cancel:Click(); Mock.FinishAnimations()
+				end
+				F.pick:Close()
+			end
+			eq(#Mock.errors, 0)
+			report(found)
+		end)
+	end)
+end
+
 for _, locale in ipairs({ "enUS", "itIT" }) do
 	describe("the lists of players without realms in " .. locale, function()
 		before_boot(function(M)

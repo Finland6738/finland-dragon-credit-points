@@ -11,7 +11,7 @@ L'addon fa i conti, il master looter decide. Queste sono le regole della gilda (
 - **Solo i main** guadagnano e spendono crediti. Un alt è collegato al suo main e usa i crediti del main.
 - **Può rollare solo chi è nel roster** (vedi [Il pool, le dichiarazioni e gli alt](#il-pool-le-dichiarazioni-e-gli-alt)): un main della season aperta, o un alt collegato a uno di loro. Per chiunque altro nessuno pagherebbe.
 - Meno crediti significa una posizione migliore: **vince chi ha meno crediti**, e il roll serve solo a sciogliere le parità.
-- Il roster è **dinamico**: si può entrare a season iniziata. Un nuovo arrivato parte con **i crediti del giocatore che ne ha meno** (fra i membri che hanno giocato almeno una serata), così non salta la fila e non parte nemmeno dietro all'ultimo. Il numero si scrive una volta e resta stabile.
+- Il roster è **dinamico**: si può entrare a season iniziata. Un nuovo arrivato parte con **i crediti del giocatore che ne ha meno** (fra i membri del roster che hanno giocato almeno una serata; chi è fuori dal roster non conta), così non salta la fila e non parte nemmeno dietro all'ultimo. Il numero si scrive una volta e resta stabile.
 - **Saltare una serata ufficiale costa +1 credito** (vedi [Assenze](#assenze) più sotto).
 - **Imbrogliare sul tiro costa +2 crediti** (vedi [Imbrogli sul tiro](#imbrogli-sul-tiro) più sotto).
 
@@ -123,9 +123,13 @@ Ogni season la gilda ha **un solo roster a rotazione**: il pool dei main. Ogni m
 - **MS2**: la seconda spec. È il pulsante **Off-spec**: costa 0 crediti e si apre solo se nessuno ha risposto main-spec.
 - **OS** (la spec che ti piacerebbe giocare), **ruolo**, **classe**, **fazione** e i **giorni** in cui puoi raidare, con una breve nota, sono informazioni del roster: la terza spec non dà diritto al roll.
 
-La dichiarazione è **bloccata per tutta la season**. Se qualcosa è sbagliato, la corregge un officer, e la correzione resta nel registro con chi l'ha fatta e quando. Un membro può essere **attivo**, **in prova** (sul sito compare come Trial) o **inattivo** (tiene i crediti, non viene contato e non viene esportato).
+La dichiarazione è **bloccata per tutta la season**. Se qualcosa è sbagliato, la corregge un officer, e la correzione resta nel registro con chi l'ha fatta e quando. Un membro può essere **attivo**, **in prova** (sul sito compare come Trial) o **inattivo**, cioè fuori dal roster (tiene i crediti, non può rollare, non viene contato e non viene esportato).
 
 **Alt.** Un alt è collegato a un main e **non ha mai crediti suoi**: rolla con i crediti del main, e ciò che vince è addebitato al suo main. L'oggetto, lo scambio e la riga in `/raid` vanno al personaggio che ha vinto; la cronologia lo nomina. Il collegamento lo chiedi dall'addon e lo approva un officer, così nessuno può attaccare un personaggio a un altro giocatore. Vale lo stesso per entrare nel pool: mandi la tua dichiarazione e la approva un officer. **Due fazioni:** chi gioca su entrambe ha **due main, uno per fazione**, collegati come lo stesso giocatore, ciascuno con i propri crediti.
+
+**Cambiare il roster.** Un officer corregge una dichiarazione, toglie un membro e lo fa rientrare, scollega un alt e cambia il main di un giocatore ([[Roster e Serate|Roster-and-Nights-it]]), anche durante una sessione: il pezzo con il roll aperto tiene i main con cui è stato aperto. **Quello che è stato vinto resta a carico di chi l'ha pagato**: un collegamento, uno scollegamento o un cambio di main non sposta mai crediti.
+
+**Cambiare main.** Il giocatore **riparte come nuovo**: il nuovo main ha i crediti di un nuovo arrivato, e il vecchio esce dal roster con il suo passato com'è. L'officer può tenere il vecchio main come alt del nuovo. Se un personaggio torna come main ha i crediti con cui era uscito, quindi uscire e rientrare non azzera nulla.
 
 **Chi può rollare.** Un membro senza dichiarazione è nel roster e rolla; anche un membro in prova. Un membro **inattivo** no, e un alt **non collegato** è fuori dal roster. Un officer può aggiungere qualcuno a sessione aperta: può rollare subito nel round aperto, e un roll fatto prima di essere aggiunto non conta. Nessuno viene tolto da un pezzo con il roll aperto.
 
@@ -381,6 +385,7 @@ L'addon legge i ranghi dal roster della gilda, per posizione e mai per nome. Dop
 | `MAIN_UNKNOWN` | Il main non è nel pool. |
 | `ALT_IS_MAIN` | Questo personaggio è un main: non può essere un alt. |
 | `ALREADY_LINKED` | Già collegato a un main. |
+| `NOT_LINKED` | Non è collegato a un main. |
 | `FACTION_MISMATCH` | Main e alt sono di fazioni diverse. |
 | `MS1_REQUIRED` | La spec principale (MS1) è obbligatoria. |
 | `CLASS_REQUIRED` | La classe è obbligatoria. |
@@ -508,6 +513,7 @@ Come un oggetto si confronta con quello che un giocatore indossava durante lo sc
 | `SEASON_BAND_SET` | Fascia di item level della season |
 | `MEMBER_JOINED` | Membro entrato nel pool |
 | `MEMBER_LINKED_ALT` | Alt collegato a un main |
+| `MEMBER_UNLINKED_ALT` | Alt scollegato dal main |
 | `NIGHT_OPENED` | Serata aperta |
 | `NIGHT_CLOSED` | Serata chiusa |
 | `LINEUP_CHANGED` | Formazione cambiata |

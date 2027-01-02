@@ -11,7 +11,7 @@ The addon does the arithmetic, the master looter decides. These are the guild's 
 - **Only mains** earn and spend credits. An alt is linked to its main and uses the main's credits.
 - **Only who is in the roster can roll** (see [The pool, declarations and alts](#the-pool-declarations-and-alts)): a main of the open season, or an alt linked to one. Nobody would pay for anybody else.
 - Fewer credits means a better position: **the player with the fewest credits wins**, and the roll only breaks ties.
-- The roster is **dynamic**: a player can join in the middle of a season. A newly arrived member starts with **the credits of the player who has the fewest** (among the members who played at least one night), so they do not jump the queue and do not start behind the last in line either. The number is written down once and stays stable.
+- The roster is **dynamic**: a player can join in the middle of a season. A newly arrived member starts with **the credits of the player who has the fewest** (among the members of the roster who played at least one night; who is out of the roster does not count), so they do not jump the queue and do not start behind the last in line either. The number is written down once and stays stable.
 - **Missing an official night costs +1 credit** (see [Absences](#absences) below).
 - **Cheating on a roll costs +2 credits** (see [Roll cheating](#roll-cheating) below).
 
@@ -123,9 +123,13 @@ Each season the guild has **one rotating roster**: the pool of mains. Every main
 - **MS2**: the second spec. It is the **Off-spec** button: it costs 0 credits and opens only if nobody answered main-spec.
 - **OS** (the spec you would like to play), **role**, **class**, **faction** and the **days** you can raid, with a short note, are roster information: the third spec gives no right to roll.
 
-The declaration is **locked for the season**. If something is wrong, an officer corrects it, and the correction is written in the ledger with who did it and when. A member can be **active**, **in trial** (shown as Trial on the site) or **inactive** (keeps the credits, is not counted and is not exported).
+The declaration is **locked for the season**. If something is wrong, an officer corrects it, and the correction is written in the ledger with who did it and when. A member can be **active**, **in trial** (shown as Trial on the site) or **inactive**, that is out of the roster (keeps the credits, cannot roll, is not counted and is not exported).
 
 **Alts.** An alt is linked to a main and **never has credits of its own**: it rolls with the credits of its main, and what it wins is charged to its main. The item, the trade and the line in `/raid` go to the character that won; the history names it. You ask for the link from the addon and an officer approves it, so nobody can attach a character to someone else. The same goes for joining the pool: you send your declaration and an officer approves it. **Two factions:** a player who plays both has **two mains, one per faction**, linked as the same player, each with their own credits.
+
+**Changing the roster.** An officer corrects a declaration, takes a member out and back in, unlinks an alt and changes a player's main ([[Roster and Nights|Roster-and-Nights]]), also during a session: the item whose roll is open keeps the mains it was opened with. **What was won stays charged to who paid it**: a link, an unlink or a change of main never moves credits.
+
+**Changing main.** The player **starts again as a new one**: the new main has the credits of a late joiner, and the old main leaves the roster with its past as it is. The officer may keep the old main as an alt of the new one. If a character comes back as a main, it has the credits it left with, so leaving and coming back resets nothing.
 
 **Who may roll.** A member without a declaration is in the roster and rolls; so does a member in trial. An **inactive** member does not, and an alt that is **not linked** is outside the roster. An officer may add somebody while a session is open: they can roll at once in the round that is open, and a roll they made before being added does not count. Nobody is taken out of an item whose roll is open.
 
@@ -381,6 +385,7 @@ The addon reads ranks from the guild roster, by their position, never by their n
 | `MAIN_UNKNOWN` | The main is not in the pool. |
 | `ALT_IS_MAIN` | This character is a main: it cannot be an alt. |
 | `ALREADY_LINKED` | Already linked to a main. |
+| `NOT_LINKED` | Not linked to a main. |
 | `FACTION_MISMATCH` | Main and alt are in different factions. |
 | `MS1_REQUIRED` | The main spec (MS1) is required. |
 | `CLASS_REQUIRED` | The class is required. |
@@ -508,6 +513,7 @@ How an item compares with what a player wore during the boss fight (see [[Upgrad
 | `SEASON_BAND_SET` | Season item-level band |
 | `MEMBER_JOINED` | Member joined the pool |
 | `MEMBER_LINKED_ALT` | Alt linked to a main |
+| `MEMBER_UNLINKED_ALT` | Alt unlinked from its main |
 | `NIGHT_OPENED` | Night opened |
 | `NIGHT_CLOSED` | Night closed |
 | `LINEUP_CHANGED` | Lineup changed |

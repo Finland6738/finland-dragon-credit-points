@@ -15,7 +15,7 @@
 
 ## Ogni serata di raid
 
-1. **Apri la serata** in **Roster › Serata** e controlla formazione e panchina. Un membro di gilda che è nel raid ma non ancora nel pool: prima **Aggiungi giocatore** o **Aggiungi il raid** in **Roster › Pool**. [[Controllo dell'addon|Addon-Check-it]] mostra chi non ha l'addon; avvisalo in `/raid`.
+1. **Apri la serata** in **Roster › Serata** e controlla formazione e panchina. Un membro di gilda che è nel raid ma non ancora nel pool: prima **Aggiungi giocatore** o **Aggiungi il raid** in **Roster › Pool**. Qualcuno ha cambiato main, o un alt è collegato al giocatore sbagliato: **Modifica…** nello stesso posto ([[Roster e Serate|Roster-and-Nights-it]]). [[Controllo dell'addon|Addon-Check-it]] mostra chi non ha l'addon; avvisalo in `/raid`.
 2. **Master looter:** imposta il metodo di loot su Master Looter. Dopo ogni kill la sessione si apre in **Loot › Sessione**: controlla la lista, **Avvia la sessione**, poi **Conferma**, **Rifiuta** o **Modifica** (con un motivo) ogni proposta ([[Guida del master looter|Master-Looter-Guide-it]]). Ciò che il master loot non può consegnare aspetta in **Da consegnare**.
 3. **Council:** voti, annullare un'assegnazione e correggere i crediti, sempre con un motivo, da **Loot › Council** o `/fdcp council` ([[Council|Council-it]]). Progetti leggendari: `/fdcp legendary`. BoE e banca di gilda: `/fdcp bank`.
 4. **Chiudi la serata.** Conferma le penalità di assenza proposte; l'addon salva i file per il sito.

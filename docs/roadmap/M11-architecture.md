@@ -4,7 +4,7 @@
 
 **Exit criterion:** the test of the layers passes with an empty list of exceptions, and the first part is in a release.
 
-**Where it stands (2027-01-01).** Written at the owner's request. **M11-1 and M11-2 are done offline (2027-01-02, [ADR 0016](../adr/0016-one-door-to-write-the-ledger.md) and [ADR 0017](../adr/0017-an-award-names-who-pays-and-who-won.md)); the other steps wait for the owner's go.** Until then a session skips them.
+**Where it stands (2027-01-01).** Written at the owner's request. **M11-1, M11-2 and M11-2b are done offline (2027-01-02, [ADR 0016](../adr/0016-one-door-to-write-the-ledger.md), [ADR 0017](../adr/0017-an-award-names-who-pays-and-who-won.md) and [ADR 0018](../adr/0018-the-roster-changes-with-events-read-in-one-order.md)); the other steps wait for the owner's go.** Until then a session skips them.
 
 ## What is there today
 
@@ -92,15 +92,15 @@ Accepted by the owner on 2027-01-01. It changes one thing of [M9](M9-azeroth-lib
 - Analysis: §3.4, §6, §8.3, §13
 - Scope: the owner's words: "the roster must be editable when there are changes". An officer, from the **Roster** window and also with a night open, corrects a member's class, specs, days and note; takes a member out of the roster and back; unlinks an alt linked by mistake, with a new event that only officers may write. An officer also changes a player's main. The owner's answer of 2027-01-02 on the credits: **"Riparte come nuovo"** (they start again as new). The new main joins like any new player, with the guild's late-joiner rule; no credits move and no adjustment is written. The old main leaves the roster (inactive), its past stays as it is, and if it comes back as a main it has the credits it left with. Defaults that can be changed: the officer may then link the old main as an alt of the new one, and it uses the new main's credits; only who may manage the roster (`roster.manage`) changes a main; the confirmation shows the credits before and after. Two checks of `Domain/Members.lua` refuse this today: an alt cannot join as a main while it is linked (`IS_ALT`), which is the most common change, and a member cannot be linked as an alt, also when inactive (`ALT_IS_MAIN`). An item whose roll is open keeps the mains it was opened with ([ADR 0017](../adr/0017-an-award-names-who-pays-and-who-won.md)). Issue [#140](https://github.com/Finland6738/finland-dragon-credit-points/issues/140).
 - Done when:
-  - [ ] An officer corrects a member's class, specs, days and note, and the ledger says who did it.
-  - [ ] A member taken out cannot roll from the next roll; taken back, they can, with the credits they had.
-  - [ ] An alt unlinked by an officer no longer uses the credits of that main; what it won stays charged as written.
-  - [ ] A client of 1.0.5 ignores the new event and keeps reading the ledger.
-  - [ ] After a change of main the new main has the credits of a late joiner (the fewest of the roster in the Patto preset), the old one is inactive with its past untouched, and no adjustment is in the ledger.
-  - [ ] The confirmation of a change of main shows the credits before and after, and the old main, linked as an alt, uses the credits of the new one.
+  - [x] An officer corrects a member's class, specs, days and note, and the ledger says who did it.
+  - [x] A member taken out cannot roll from the next roll; taken back, they can, with the credits they had.
+  - [x] An alt unlinked by an officer no longer uses the credits of that main; what it won stays charged as written.
+  - [x] A client of 1.0.5 ignores the new event and keeps reading the ledger.
+  - [x] After a change of main the new main has the credits of a late joiner (the fewest of the roster in the Patto preset), the old one is inactive with its past untouched, and no adjustment is in the ledger.
+  - [x] The confirmation of a change of main shows the credits before and after, and the old main, linked as an alt, uses the credits of the new one.
   - [ ] The changes reach the master looter with a session open. *(in game)*
-- Tests: `Tests/test_roster.lua`, `Tests/test_roster_join.lua`, `Tests/test_ledger_writer.lua`, `Tests/test_session_context.lua`, `Tests/test_wire_compat.lua`, `Tests/test_ui_layout.lua`.
-- Docs: an ADR (the new event, and the change of main), analysis §6, §8.3 and §13, wiki **Roster and Nights** and **Loot Rules**, CHANGELOG.
+- Tests: `Tests/test_roster_changes.lua` (new), `Tests/test_roster.lua`, `Tests/test_roster_join.lua`, `Tests/test_ledger_writer.lua`, `Tests/test_session_context.lua`, `Tests/test_wire_compat.lua`, `Tests/test_ui_layout.lua`.
+- Docs: [ADR 0018](../adr/0018-the-roster-changes-with-events-read-in-one-order.md), analysis §3.5, §6, §8.3 and §13, wiki **Roster and Nights**, **Loot Rules** and **Quick Start for Officers**, CHANGELOG.
 - Real client: a correction and an unlinked alt during a night, seen by another officer.
 - Suggested model/effort: `opus` / high
 

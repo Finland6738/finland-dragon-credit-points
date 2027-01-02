@@ -475,7 +475,8 @@ end
 
 -- A list of single-choice rows (a radio list: no UIDropDownMenu, which taints, docs/specs/ui-style.md §3) inside a
 -- surface-2 field. choices = { { id, text, token? } }; `rows` rows show at once and the mouse wheel scrolls the rest.
--- opts: rows (6), rowHeight (24), width, onSelect(id). :SetChoices(list), :Select(id), :Selected(), :Clear(), :Count().
+-- opts: rows (6), rowHeight (24), width, onSelect(id). :SetChoices(list), :Select(id), :Selected(), :Clear(), :Count(),
+-- :Reveal(id) (scrolls to it).
 function Widgets.ChoiceList(parent, opts)
 	opts = opts or {}
 	local rows, rowH = opts.rows or 6, opts.rowHeight or 24
@@ -551,6 +552,11 @@ function Widgets.ChoiceList(parent, opts)
 	function f:Scroll(delta)
 		self.offset = math.min(math.max(self.offset + delta, 0), math.max(#self.choices - rows, 0))
 		paint()
+	end
+	function f:Reveal(id)
+		for i, c in ipairs(self.choices) do
+			if c.id == id and (i <= self.offset or i > self.offset + rows) then self:Scroll(i - rows - self.offset) end
+		end
 	end
 	f:SetScript("OnMouseWheel", function(self, delta) self:Scroll(-delta * 2) end)
 	return f

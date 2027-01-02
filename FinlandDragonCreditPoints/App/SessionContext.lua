@@ -32,7 +32,7 @@ local function build(L, season)
 	local function put(name, holder, m)
 		out.main[name] = holder
 		out.credits[name] = credits[holder] or 0
-		if not ns.Roster.IsPlaying(m) then out.inactive[name] = true end
+		out.inactive[name] = not ns.Roster.IsPlaying(m) or nil   -- an old main linked as an alt is read twice: as an alt it rolls
 	end
 	local mainOnly = ns.Rules.Current(L).members.mainOnly ~= false
 	for name, m in pairs(state.members) do put(name, name, m) end

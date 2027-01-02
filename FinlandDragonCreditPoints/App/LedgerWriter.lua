@@ -76,7 +76,9 @@ local WRITES = {
 	ChangePermissions = { "Permissions", "Change" },
 	CloseSeason       = { "Season", "Close", true },
 	SetSeasonBand     = { "Season", "SetBand", true },
+	ChangeMember      = { "Roster", "Change", true },
 	SetMemberStatus   = { "Roster", "SetStatus", true },
+	UnlinkAlt         = { "Roster", "UnlinkAlt", true },
 	OpenNight         = { "Nights", "Open", true },
 	CloseNight        = { "Nights", "Close", true },
 	SetLineup         = { "Nights", "SetLineup", true },
@@ -133,6 +135,13 @@ function LW.ApproveRequest(L, R, id, fields)
 	local d, why = draft(L, fields)
 	if not d then return nil, why end
 	return ns.Roster.Approve(R, L, id, d, LW.MemberRules(L), gate())
+end
+
+-- A player changes main (Roster.ChangeMain): several events, all with the same time. Returns their list.
+function LW.ChangeMain(L, fields)
+	local d, why = draft(L, fields, true)
+	if not d then return nil, why end
+	return ns.Roster.ChangeMain(L, d, LW.MemberRules(L), gate())
 end
 
 ---------------------------------------------------------------------------------------------------------------------

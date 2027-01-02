@@ -16,6 +16,9 @@
 --   An officer also **adds a player directly** (AddMember: a raid or guild member not in the pool, the class read from the
 --   game, MS1 required) or **adds the raid group** (AddRaid: the raid's guild members missing from the pool, without a
 --   declaration; each player then sends their own, docs/ANALISI.md §6.1), and changes a status (Raider / Trial / Inactive).
+-- * An officer also **changes the roster** (M11-2b, ADR 0018), a night or a loot session open or not: corrects a declaration
+--   (EditMember), takes a member out and back in (SetStatus), ends the link of an alt (UnlinkAlt) and changes a player's main
+--   (MainChange = what it would do, ChangeMain).
 -- * Every refusal is a code the window turns into a locale key (App/RosterController.lua never writes a sentence).
 --
 -- Bus events: "ROSTER_UPDATED" (a write succeeded, a request came or was decided), "ROSTER_MY_REQUEST" (the player's own
@@ -139,6 +142,115 @@ function RosterController:SetStatus(name, status)
 end
 
 ---------------------------------------------------------------------------------------------------------------------
+-- The officers: changing the roster (M11-2b)
+
+-- What every change does once it is written: the requests it answers are settled, the windows are told.
+local function changed(self, L, e)
+	ns.Roster.Settle(self:Requests(), L, now())
+	emit("ROSTER_UPDATED", e)
+end
+
+-- The mains of the season an officer may change, as Roster.State's entries plus `credits` and `out` (true = out of the
+-- roster): who plays first, then who is out, by name. An old main linked as an alt is not one. nil and a code without
+-- `roster.manage` or an open season.
+function RosterController:Members()
+	local L, season = writable(self)
+	if not L then return nil, season end
+	local state, credits, out = ns.Roster.State(L, season), ns.Ledger.Credits(L, season), {}
+	for name, m in pairs(state.members) do
+		if not state.alts[name] then
+			m.credits, m.out = credits[name] or 0, not ns.Roster.IsPlaying(m)
+			out[#out + 1] = m
+		end
+	end
+	table.sort(out, function(a, b)
+		if a.out ~= b.out then return b.out end
+		return a.member < b.member
+	end)
+	return out
+end
+
+-- Corrects a member's declaration: decl = { class, ms1, ms2?, os?, avail?, note? } is all of it, what is missing is cleared.
+-- Returns the event, or nil and a code ("UNCHANGED", "IS_ALT", a Roster.Complete code, ...).
+function RosterController:EditMember(name, decl)
+	local L, season = writable(self)
+	if not L then return nil, season end
+	decl = type(decl) == "table" and decl or {}
+	local set, clear = { class = decl.class, ms1 = decl.ms1 }, {}
+	for _, f in ipairs({ "ms2", "os", "avail", "note" }) do
+		if decl[f] ~= nil then set[f] = decl[f] else clear[#clear + 1] = f end
+	end
+	local e, why = LW().ChangeMember(L, { member = name, set = set, clear = clear })
+	if not e then return nil, why end
+	changed(self, L, e)
+	return e
+end
+
+-- Ends the link of `alt`; with `main`, only when that is still its main (what the officer saw). Returns the event, or nil
+-- and a code ("NOT_LINKED", ...).
+function RosterController:UnlinkAlt(alt, main)
+	local L, season = writable(self)
+	if not L then return nil, season end
+	local e, why = LW().UnlinkAlt(L, { alt = alt, main = main })
+	if not e then return nil, why end
+	changed(self, L, e)
+	return e
+end
+
+-- The class the game gives for a character of the raid or of the guild, or nil.
+local function gameClass(name)
+	local snap = ns.Group and ns.Group.Snapshot()
+	local row = snap and snap.inRaid and snap.members[name]
+	local class = row and row.classFile
+	if not class then
+		for _, g in ipairs(ns.Compat.Guild.Roster()) do
+			if fullName(g.name) == name then class = g.classFile break end
+		end
+	end
+	return class and ns.Roster.CLASSES[class] and class or nil
+end
+
+-- What changing the main of a player from `old` to `new` would do, without writing it: Roster.MainChange's table (the
+-- credits before and after among it), or nil and a code.
+function RosterController:MainChange(old, new)
+	local L, season = writable(self)
+	if not L then return nil, season end
+	return ns.Roster.MainChange(L, { season = season, old = old, new = new, nights = ns.Nights.Played(L, season) },
+		LW().MemberRules(L))
+end
+
+-- Changes it: the new main starts as who joins now, the old one leaves the roster and, with `link`, becomes an alt of the new
+-- one. Returns the list of the events, or nil and a code (Roster.ChangeMain).
+function RosterController:ChangeMain(old, new, link)
+	local L, season = writable(self)
+	if not L then return nil, season end
+	local list, why = LW().ChangeMain(L, { old = old, new = new, link = link == true, class = gameClass(new),
+		nights = ns.Nights.Played(L, season) })
+	if not list then return nil, why end
+	changed(self, L, list[1])
+	return list
+end
+
+-- The characters that may become the new main of `old`: its own alts, then the members who are out, then the raid and the
+-- guild (Candidates). { { name, class?, kind = "ALT" | "OUT" | "GUILD", inRaid, online }, ... } or nil and a code.
+function RosterController:MainChoices(old)
+	local L, season = writable(self)
+	if not L then return nil, season end
+	local state, out = ns.Roster.State(L, season), {}
+	for _, alt in ipairs(state.members[old] and state.members[old].alts or {}) do
+		out[#out + 1] = { name = alt, class = gameClass(alt), kind = "ALT" }
+	end
+	for _, m in ipairs(self:Members()) do
+		if m.out and m.member ~= old then out[#out + 1] = { name = m.member, class = m.class, kind = "OUT" } end
+	end
+	for _, c in ipairs(self:Candidates()) do
+		c.kind = "GUILD"
+		out[#out + 1] = c
+	end
+	return out
+end
+
+---------------------------------------------------------------------------------------------------------------------
 -- The officers: adding players directly
 
 -- The late-joiner credits a player would start with if added now (Members.LateJoinCredits, the rule the approval uses):
@@ -146,12 +258,8 @@ end
 function RosterController:JoinCredits(name)
 	local L, season = writable(self)
 	if not L then return nil, season end
-	if ns.Season.NightCount(L, season) == 0 then
-		local s = ns.Season.Get(L, season)
-		return s and s.startCredits or 0, ns.Members.RULES.START
-	end
-	local value, rule = ns.Members.LateJoinCredits(L, season, LW().MemberRules(L),
-		{ faction = self:Faction(), nights = ns.Nights.Played(L, season), exclude = name })
+	local value, rule = ns.Members.InitialCredits(L, { season = season, member = name, faction = self:Faction(),
+		nights = ns.Nights.Played(L, season) }, LW().MemberRules(L))
 	return value, rule
 end
 
@@ -359,6 +467,12 @@ function RosterController:SeasonView()
 	return { season = data.s, source = "snapshot", members = members, alts = alts }
 end
 
+-- An alt is looked for first (an old main may be an alt by now), and a member without a status is one of the snapshot: in.
+local function isMain(view, name)
+	local m = view.members[name]
+	return m ~= nil and not view.alts[name] and (m.status == nil or ns.Members.Plays(m.status))
+end
+
 -- The mains of the open season the player may name in an alt request, by name (the guild's faction).
 function RosterController:Mains()
 	local view = self:SeasonView()
@@ -366,7 +480,7 @@ function RosterController:Mains()
 	if not view then return out end
 	local me, faction = self:Me(), self:Faction()
 	for name, m in pairs(view.members) do
-		if name ~= me and (not m.faction or m.faction == faction) then out[#out + 1] = name end
+		if name ~= me and isMain(view, name) and (not m.faction or m.faction == faction) then out[#out + 1] = name end
 	end
 	table.sort(out)
 	return out
@@ -396,9 +510,9 @@ local function setMine(self, rec)
 	emit("ROSTER_MY_REQUEST", rec)
 end
 
--- Where the player stands in the open season: { season, state = "OUT" | "UNDECLARED" | "IN" | "ALT", main?, request? }
--- or nil and a code ("NOT_READY", "NO_SEASON"). A request of the season the ledger (or the snapshot) already shows
--- done is APPROVED.
+-- Where the player stands in the open season: { season, state = "OUT" | "UNDECLARED" | "IN" | "ALT" | "INACTIVE" (an officer
+-- took them out; who reads the snapshot is "OUT" there, and the officers answer "INACTIVE"), main?, request? } or nil
+-- and a code ("NOT_READY", "NO_SEASON"). A request of the season the ledger (or the snapshot) already shows done is APPROVED.
 function RosterController:MyStatus()
 	local me = self:Me()
 	if not me then return nil, "NOT_READY" end
@@ -406,10 +520,10 @@ function RosterController:MyStatus()
 	if not view then return nil, why end
 	local m = view.members[me]
 	local out = { season = view.season, source = view.source }
-	if m then
-		out.state = m.declared and "IN" or "UNDECLARED"
-	elseif view.alts[me] then
+	if view.alts[me] then
 		out.state, out.main = "ALT", view.alts[me]
+	elseif m then
+		out.state = not isMain(view, me) and "INACTIVE" or (m.declared and "IN" or "UNDECLARED")
 	else
 		out.state = "OUT"
 	end
@@ -454,13 +568,14 @@ end
 
 -- The player asks to join the pool (or, already in it without a declaration, declares): fields = { ms1, ms2?, os?,
 -- avail?, note? }; the class and the faction are the client's. Returns the player's request record, or nil and a code:
--- "NO_SEASON", "ALREADY_JOINED", "IS_ALT", "TOO_SOON" (and the seconds), "NO_CLASS", a Roster.Complete code, a transport
+-- "NO_SEASON", "ALREADY_JOINED", "IS_ALT", "INACTIVE", "TOO_SOON" (and the seconds), "NO_CLASS", a Roster.Complete code, a transport
 -- code.
 function RosterController:SendJoin(fields)
 	local status, why = self:MyStatus()
 	if not status then return nil, why end
 	if status.state == "IN" then return nil, "ALREADY_JOINED" end
 	if status.state == "ALT" then return nil, "IS_ALT" end
+	if status.state == "INACTIVE" then return nil, "INACTIVE" end
 	local class = ns.Compat.Player.ClassFile()
 	if not (class and ns.Roster.CLASSES[class]) then return nil, "NO_CLASS" end
 	local decl = { class = class }
@@ -483,7 +598,7 @@ function RosterController:SendAlt(main)
 	if status.state == "ALT" then return nil, "ALREADY_LINKED" end
 	main = fullName(main)
 	local view = self:SeasonView()
-	if not (main and view and view.members[main]) then return nil, "MAIN_UNKNOWN" end
+	if not (main and view and isMain(view, main)) then return nil, "MAIN_UNKNOWN" end
 	return send(self, "ALT", { alt = self:Me(), main = main })
 end
 

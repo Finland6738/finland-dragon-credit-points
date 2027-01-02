@@ -356,13 +356,13 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- Attendance
 
--- The pool at a moment: the members of the season who had joined by `ts`, play (not inactive) and belong to the night's
+-- The pool at a moment: the members of the season who were in the roster at `ts` (who was taken out or came back later
+-- changes nothing of the nights before, M11-2b) and belong to the night's
 -- faction (a member without a faction counts for every night).
 function Nights.PoolAt(L, rs, night, ts)
 	local out = {}
 	for name, m in pairs(rs.members) do
-		local je = L.events[m.joined]
-		if je and je.ts <= ts and m.status ~= "INACTIVE" and (not night.faction or not m.faction or m.faction == night.faction) then
+		if ns.Members.PlayedAt(m, ts) and (not night.faction or not m.faction or m.faction == night.faction) then
 			out[#out + 1] = name
 		end
 	end

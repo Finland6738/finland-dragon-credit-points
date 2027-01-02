@@ -58,6 +58,7 @@ Ledger.TYPES = {
 	SEASON_BAND_SET = { v = 1 },              -- the season's item-level band for the upgrade badge (Domain/Season.lua, M7-5c)
 	MEMBER_JOINED = { v = 1 },
 	MEMBER_LINKED_ALT = { v = 1 },
+	MEMBER_UNLINKED_ALT = { v = 1 },          -- an alt linked by mistake (Domain/Members.lua, M11-2b); 1.0.5 ignores it
 	NIGHT_OPENED = { v = 1 },
 	NIGHT_CLOSED = { v = 1 },
 	LINEUP_CHANGED = { v = 1 },
@@ -184,6 +185,11 @@ CHECKS.MEMBER_LINKED_ALT = function(p)
 	if not isName(p.main) then return "main" end
 	if p.alt == p.main then return "alt" end
 	if p.faction ~= nil and not Ledger.FACTIONS[p.faction] then return "faction" end
+end
+
+CHECKS.MEMBER_UNLINKED_ALT = function(p)
+	if not isName(p.alt) then return "alt" end
+	if not isName(p.main) or p.alt == p.main then return "main" end
 end
 
 -- SEASON_OPENED{label?, instances = {{id, size}, ...}, startCredits}: the pack of raids of the season (one credit

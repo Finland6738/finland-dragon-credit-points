@@ -858,3 +858,140 @@ describe("import from the guild note", function()
 		eq(e.payload.ms1, 257); eq(e.payload.ms2, 256); eq(e.payload.status, "TRIAL"); eq(e.payload.role, "HEALER")
 	end)
 end)
+
+-- M11-2b (#140, ADR 0018): who is a main and who is an alt is read from the events in canonical order, so every officer
+-- computes the same whatever arrives first.
+describe("links, unlinks and changes of main in any order of arrival", function()
+	local A, B = "Corin-Camelot", "Dara-Camelot"   -- two officers
+
+	-- raw events, as a merge brings them: { author, ts, type, payload }
+	local function events(list)
+		local seq, out = {}, {}
+		for _, x in ipairs(list) do
+			seq[x[1]] = (seq[x[1]] or 0) + 1
+			out[#out + 1] = { id = x[1] .. ":" .. seq[x[1]], author = x[1], seq = seq[x[1]], ts = x[2], season = "S1", type = x[3],
+				v = 1, payload = x[4] }
+		end
+		return out
+	end
+	local function J(a, ts, m, c) return { a, ts, "MEMBER_JOINED", { member = m, initialCredits = c or 0, class = "WARRIOR" } } end
+	local function Link(a, ts, alt, main) return { a, ts, "MEMBER_LINKED_ALT", { alt = alt, main = main } } end
+	local function Unlink(a, ts, alt, main) return { a, ts, "MEMBER_UNLINKED_ALT", { alt = alt, main = main } } end
+	local function St(a, ts, m, s) return { a, ts, "ROSTER_CHANGED", { member = m, set = { status = s } } } end
+
+	-- a small generator of its own: the same numbers on every run
+	local seed = 7
+	local function rnd(n) seed = (seed * 48271) % 2147483647; return seed % n + 1 end
+	local function shuffled(list)
+		local out = {}
+		for i, x in ipairs(list) do out[i] = x end
+		for i = #out, 2, -1 do local j = rnd(i); out[i], out[j] = out[j], out[i] end
+		return out
+	end
+	local function picture(L)
+		local st, out = R().State(L, "S1"), {}
+		for name, m in pairs(st.members) do
+			out[name] = m.status .. " " .. m.initialCredits .. " [" .. table.concat(m.alts, ",") .. "]"
+		end
+		return { members = out, alts = st.alts, credits = Lg().Credits(L, "S1") }
+	end
+	local function folded(list)
+		local first
+		for _ = 1, 12 do
+			local L = newSeason()
+			for _, e in ipairs(shuffled(list)) do eq(Lg().Merge(L, { e }).added, 1) end
+			local p = picture(L)
+			if first then deepEq(p, first) end
+			first = first or p
+		end
+		return first
+	end
+
+	it("an unlink ends the link it names, and the alt may be linked again", function()
+		local base = { J(A, 2, "Mia"), J(A, 3, "Nor"), Link(A, 4, "Zed", "Mia"), Unlink(B, 5, "Zed", "Mia") }
+		isNil(folded(events(base)).alts.Zed)
+		base[#base + 1] = Link(A, 6, "Zed", "Nor")
+		eq(folded(events(base)).alts.Zed, "Nor")
+		base[#base + 1] = Unlink(B, 7, "Zed", "Mia")   -- an officer who did not see the new link yet
+		eq(folded(events(base)).alts.Zed, "Nor", "the unlink names another main")
+	end)
+
+	it("two officers at once: the first link counts, and the same unlink twice is one", function()
+		local p = folded(events({ J(A, 2, "Mia"), J(A, 3, "Nor"), Link(A, 4, "Zed", "Mia"), Link(B, 4, "Zed", "Nor") }))
+		eq(p.alts.Zed, "Mia")
+		p = folded(events({ J(A, 2, "Mia"), Link(A, 4, "Zed", "Mia"), Unlink(A, 5, "Zed", "Mia"), Unlink(B, 5, "Zed", "Mia") }))
+		isNil(p.alts.Zed)
+	end)
+
+	it("a main that plays is never an alt; one that is out may be, until it comes back", function()
+		local base = { J(A, 2, "Mia", 1), J(A, 3, "Nor", 2), Link(B, 4, "Nor", "Mia") }
+		isNil(folded(events(base)).alts.Nor)
+		base = { J(A, 2, "Mia", 1), J(A, 3, "Nor", 2), St(A, 4, "Nor", "INACTIVE"), Link(B, 5, "Nor", "Mia") }
+		local p = folded(events(base))
+		eq(p.alts.Nor, "Mia"); eq(p.credits.Nor, 2, "its own credits wait")
+		base[#base + 1] = St(A, 6, "Nor", "ACTIVE")
+		isNil(folded(events(base)).alts.Nor)
+	end)
+
+	it("a whole change of main, done by two officers at once, is one change", function()
+		local list = { J(A, 2, "Mia", 1), J(A, 3, "Nor", 2), Link(A, 4, "Zed", "Nor"), Link(A, 4, "Yan", "Nor") }
+		for _, o in ipairs({ A, B }) do
+			list[#list + 1] = Unlink(o, 10, "Zed", "Nor")
+			list[#list + 1] = J(o, 10, "Zed", 1)
+			list[#list + 1] = St(o, 10, "Nor", "INACTIVE")
+			list[#list + 1] = Link(o, 10, "Nor", "Zed")
+		end
+		local p = folded(events(list))
+		deepEq(p.alts, { Nor = "Zed", Yan = "Zed" }, "the other alts follow the player")
+		deepEq(p.credits, { Mia = 1, Nor = 2, Zed = 1 })
+		contains(p.members.Nor, "INACTIVE"); contains(p.members.Zed, "ACTIVE")
+	end)
+
+	it("whatever the events are: one main per character, no chains, and links never move credits", function()
+		local names = { "Mia", "Nor", "Zed", "Yan", "Vic" }
+		local STATUS = { "ACTIVE", "INACTIVE", "TRIAL" }
+		for _ = 1, 25 do
+			local list, joins = {}, {}
+			for ts = 2, 22 do
+				local who, k, a = rnd(2) == 1 and A or B, rnd(5), names[rnd(5)]
+				local b = names[rnd(5)]
+				local at = math.floor(ts / 2)   -- several in the same second
+				if k == 1 then list[#list + 1] = J(who, at, a, rnd(9)); joins[#joins + 1] = list[#list]
+				elseif k == 2 or k == 3 then if a ~= b then list[#list + 1] = Link(who, at, a, b) end
+				elseif k == 4 then if a ~= b then list[#list + 1] = Unlink(who, at, a, b) end
+				else list[#list + 1] = St(who, at, a, STATUS[rnd(3)]) end
+			end
+			local all = events(list)
+			local p = folded(all)
+			for alt, main in pairs(p.alts) do
+				isNil(p.alts[main], "no chain")
+				truthy(p.members[main])
+				if p.members[alt] then contains(p.members[alt], "INACTIVE") end
+			end
+			local L = newSeason()
+			for _, e in ipairs(all) do if e.type == "MEMBER_JOINED" then Lg().Merge(L, { e }) end end
+			deepEq(p.credits, Lg().Credits(L, "S1"), "only the joins count")
+		end
+	end)
+
+	it("the writers refuse what would have no effect", function()
+		local L = newSeason()
+		assert(join(L, "Aurel", 2)); assert(join(L, "Bryn", 3, { class = "PRIEST", role = "HEALER", ms1 = 257 }))
+		local function link(alt, main, ts) return R().LinkAlt(L, { author = OFFICER, ts = ts, season = "S1", alt = alt, main = main }) end
+		local function unlink(alt, main, ts) return R().UnlinkAlt(L, { author = OFFICER, ts = ts, season = "S1", alt = alt, main = main }) end
+		local e, code = unlink("Aurelalt", nil, 4); isNil(e); eq(code, "NOT_LINKED")
+		e, code = unlink("", nil, 4); isNil(e); eq(code, "alt")
+		assert(link("Aurelalt", "Aurel", 5))
+		e, code = unlink("Aurelalt", "Bryn", 6); isNil(e); eq(code, "NOT_LINKED")
+		e, code = link("Corin", "Aurelalt", 6); isNil(e); eq(code, "MAIN_UNKNOWN")
+		assert(R().SetStatus(L, { author = OFFICER, ts = 7, season = "S1", member = "Bryn", status = "INACTIVE" }))
+		assert(link("Bryn", "Aurel", 8))
+		e, code = link("Corin", "Bryn", 9); isNil(e); eq(code, "MAIN_UNKNOWN", "an old main is not a main to link to")
+		e, code = R().SetStatus(L, { author = OFFICER, ts = 9, season = "S1", member = "Bryn", status = "ACTIVE" })
+		isNil(e); eq(code, "IS_ALT")
+		assert(unlink("Aurelalt", "Aurel", 10))
+		-- a raider cannot write it
+		e, code = R().UnlinkAlt(L, { author = RAIDER, ts = 11, season = "S1", alt = "Bryn" }, gate())
+		isNil(e); eq(code, "RANK_TOO_LOW")
+	end)
+end)

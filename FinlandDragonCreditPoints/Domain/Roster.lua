@@ -11,6 +11,11 @@
 --       (roster.manage). `set` holds the fields that take a new value, `clear` the optional ones that go away. It is the
 --       **only** way a declaration changes during the season.
 --   MEMBER_LINKED_ALT{alt, main, faction?}  an alt of a main (Members.LinkAlt, roster.manage); an alt never has credits.
+--   MEMBER_UNLINKED_ALT{alt, main}  the end of that link (Members.UnlinkAlt, roster.manage, M11-2b).
+--
+-- A **change of main** (Roster.ChangeMain, M11-2b, ADR 0018) has no event of its own: it is a join like any other, the old
+-- main set INACTIVE with the reason MAIN_CHANGED and, if the officer wants, the old main linked as an alt of the new one. No
+-- credits move: the new main starts as a late joiner, a main that comes back has the credits it left with.
 --
 -- The declaration (the player's roster entry, §6):
 --   class   the nine classes of the site (WARRIOR ... DRUID, the client's classFile)
@@ -23,7 +28,7 @@
 --           characters): data written by the player, never a sentence of the addon
 --   twin    the member's main of the **other faction** (the same player): one main per faction per player (§6)
 --
--- Who writes what. The ledger accepts MEMBER_JOINED, MEMBER_LINKED_ALT and ROSTER_CHANGED only from `roster.manage`
+-- Who writes what. The ledger accepts MEMBER_JOINED, MEMBER_(UN)LINKED_ALT and ROSTER_CHANGED only from `roster.manage`
 -- (Domain/Permissions.lua), so a raider cannot write a declaration or an alt link: the player **asks**
 -- (Roster.RequestJoin / Roster.RequestAlt, plain data outside the ledger, sent to the officers by the transport of
 -- M6) and an officer **approves** (Roster.Approve), which writes the event; Roster.Reject drops the request. A
@@ -57,6 +62,7 @@ local DAY_INDEX = {}
 for i, d in ipairs(Roster.DAYS) do DAY_INDEX[d] = i end
 
 Roster.NOTE_MAX = 80
+Roster.MAIN_CHANGED = "MAIN_CHANGED"   -- the reason of the ROSTER_CHANGED events of a change of main
 Roster.MAX_REQUESTS = 500   -- requests waiting for an officer, per request table
 
 -- The fields of a declaration, in the order they are shown; the ones an officer may clear again (ms1 and the
@@ -211,7 +217,7 @@ local function applyChange(m, p)
 end
 
 -- { members = { [name] = entry }, alts = { [alt] = main } } for a season, where an entry is
--- { member, faction, class, role, ms1, ms2, os, status, avail, note, twin, declared, initialCredits, alts,
+-- { member, faction, class, role, ms1, ms2, os, status, avail, note, twin, declared, initialCredits, alts, turns,
 --   joined (event id), changes (number of ROSTER_CHANGED applied), changedAt (ts of the last) }.
 -- A declaration is read from the member's first MEMBER_JOINED (the one Members counts); the officers' ROSTER_CHANGED
 -- events apply on top of it in canonical order. A change for a name outside the pool is ignored. `twin` is kept only
@@ -224,6 +230,7 @@ function Roster.State(L, season)
 		local p = Lg.Payload(L.events[m.joined]) or {}
 		local e = {
 			member = name, faction = m.faction, initialCredits = m.initialCredits, alts = m.alts, joined = m.joined,
+			turns = m.turns,
 			class = p.class, role = p.role, ms1 = p.ms1, ms2 = p.ms2, os = p.os, status = p.status or "ACTIVE",
 			avail = p.avail and sortedDays(p.avail) or nil, note = p.note, twin = p.twin, changes = 0,
 		}
@@ -263,7 +270,7 @@ function Roster.Get(L, season, name)
 	return Roster.State(L, season).members[name]
 end
 
-local function playing(m) return m.status == "ACTIVE" or m.status == "TRIAL" end
+local function playing(m) return Members().Plays(m.status) end
 Roster.IsPlaying = playing
 
 -- The pool as a list sorted by class then name (the site's order). opts = { status? = "ACTIVE" | "TRIAL" | "INACTIVE",
@@ -371,10 +378,10 @@ function Roster.Join(L, draft, config, opts)
 	return Members().Join(L, d, config, opts)
 end
 
--- An officer corrects a member's declaration or status. draft = { author, ts, season, member, set = {field = value},
--- clear = {field, ...}, reason? = code }. Only what really changes is written. Setting the MS1 without a role takes the
--- new spec's role when the spec table is known. Returns the ROSTER_CHANGED event, or nil and a code: "SEASON_UNKNOWN",
--- "SEASON_CLOSED", "member", "NOT_MEMBER", "IS_ALT", "UNCHANGED", "DECLARATION:<field>", a Roster.Complete code, "TWIN_*"
+-- An officer corrects a member's declaration or status (a main linked as an alt is an alt: IS_ALT). draft = { author, ts,
+-- season, member, set = {field = value}, clear = {field, ...}, reason? = code }. Only what really changes is written. Setting the
+-- MS1 without a role takes the new spec's role when the spec table is known. Returns the ROSTER_CHANGED event,
+-- or nil and a code: "SEASON_UNKNOWN", "SEASON_CLOSED", "member", "NOT_MEMBER", "IS_ALT", "UNCHANGED", "DECLARATION:<field>", a Roster.Complete code, "TWIN_*"
 -- or a Ledger.Append code. `opts` goes to Ledger.Append (the gate: roster.manage).
 function Roster.Change(L, draft, opts)
 	if type(draft) ~= "table" then return nil, "event" end
@@ -383,10 +390,8 @@ function Roster.Change(L, draft, opts)
 	if not isName(draft.member) then return nil, "member" end
 	local state = Roster.State(L, draft.season)
 	local cur = state.members[draft.member]
-	if not cur then
-		if state.alts[draft.member] then return nil, "IS_ALT" end
-		return nil, "NOT_MEMBER"
-	end
+	if state.alts[draft.member] then return nil, "IS_ALT" end
+	if not cur then return nil, "NOT_MEMBER" end
 	local set, clear = {}, {}
 	for k, v in pairs(draft.set or {}) do
 		if not IS_FIELD[k] then return nil, "DECLARATION:" .. tostring(k) end
@@ -403,13 +408,16 @@ function Roster.Change(L, draft, opts)
 		local info = Roster.SpecInfo(set.ms1)
 		if info then set.role = info.role end
 	end
-	-- the declaration as it would be after the change
-	local merged = {}
-	for _, f in ipairs(Roster.FIELDS) do merged[f] = cur[f] end
-	local probe = { set = set, clear = clear }
-	applyChange(merged, probe)
-	local ok, code = Roster.Complete(merged)
-	if not ok then return nil, code end
+	-- the declaration as it would be after the change; the status alone may change before there is one
+	local statusOnly = set.status ~= nil and #clear == 0
+	for k in pairs(set) do if k ~= "status" then statusOnly = false end end
+	if not statusOnly then
+		local merged = {}
+		for _, f in ipairs(Roster.FIELDS) do merged[f] = cur[f] end
+		applyChange(merged, { set = set, clear = clear })
+		local ok, code = Roster.Complete(merged)
+		if not ok then return nil, code end
+	end
 	if set.twin ~= nil then
 		local problem = twinProblem(state, cur.member, cur.faction, set.twin)
 		if problem then return nil, problem end
@@ -447,6 +455,82 @@ function Roster.LinkAlt(L, draft, opts)
 	return Members().LinkAlt(L, draft, opts)
 end
 
+-- The end of that link (Members.UnlinkAlt). draft = { author, ts, season, alt, main? }.
+function Roster.UnlinkAlt(L, draft, opts)
+	return Members().UnlinkAlt(L, draft, opts)
+end
+
+-- What a change of main would do: nothing is written. draft = { season, old, new, nights? }. Returns { old, new, before = the
+-- credits of the old main, after = the ones the new main would have, rule? (how they were computed), returning = true when
+-- the new main was one already (it has the credits it left with), linked = true when it is an alt of the old one, status (the
+-- old main's, which the new one takes), alts = the old main's other alts }, or nil and a code: "SEASON_UNKNOWN",
+-- "SEASON_CLOSED", "member", "IS_ALT" (the old main is an alt), "NOT_MEMBER", "INACTIVE" (the old main is out already),
+-- "ALREADY_JOINED" (the new one is a main that plays), "ALREADY_LINKED" (an alt of somebody else), "FACTION_MISMATCH".
+function Roster.MainChange(L, draft, config)
+	if type(draft) ~= "table" then return nil, "event" end
+	local s, why = seasonOpen(L, draft.season)
+	if not s then return nil, why end
+	if not isName(draft.old) or not isName(draft.new) or draft.old == draft.new then return nil, "member" end
+	local state = Roster.State(L, draft.season)
+	local old, new = state.members[draft.old], state.members[draft.new]
+	if state.alts[draft.old] then return nil, "IS_ALT" end
+	if not old then return nil, "NOT_MEMBER" end
+	if not playing(old) then return nil, "INACTIVE" end
+	if new and playing(new) then return nil, "ALREADY_JOINED" end
+	local of = state.alts[draft.new]
+	if of and of ~= draft.old then return nil, "ALREADY_LINKED" end
+	if new and new.faction and old.faction and new.faction ~= old.faction then return nil, "FACTION_MISMATCH" end
+	local credits = Ledger().Credits(L, draft.season)
+	local plan = { old = draft.old, new = draft.new, before = credits[draft.old] or 0, returning = new ~= nil,
+		linked = of ~= nil, status = old.status, faction = old.faction, alts = {} }
+	for _, alt in ipairs(old.alts) do
+		if alt ~= draft.new then plan.alts[#plan.alts + 1] = alt end
+	end
+	if new then
+		plan.after = credits[draft.new] or 0
+	else
+		local initial, rule = Members().InitialCredits(L, { season = draft.season, member = draft.new, faction = old.faction,
+			nights = draft.nights }, config)
+		plan.after, plan.rule = Ledger().Round(initial + (credits[draft.new] or 0)), rule
+	end
+	return plan
+end
+
+-- Changes a player's main (an officer). draft = { author, ts, season, old, new, class? (the new one's), nights?, link? }: with
+-- `link` the old main becomes an alt of the new one. The player's other alts go to the new main. Everything is checked before
+-- the first event is written. The old main still counts in the basis of the late-joiner rule: until now it held its place.
+-- Returns the list of the events, or nil and a code of Roster.MainChange, "DECLARATION:class" or a Ledger.Append code.
+function Roster.ChangeMain(L, draft, config, opts)
+	local plan, why = Roster.MainChange(L, draft, config)
+	if not plan then return nil, why end
+	if draft.class ~= nil and not validField("class", draft.class) then return nil, "DECLARATION:class" end
+	local written, failed = {}, nil
+	local function write(fn, fields, ...)
+		if failed then return end
+		fields.author, fields.ts, fields.season = draft.author, draft.ts, draft.season
+		local e, code = fn(L, fields, ...)
+		if e then written[#written + 1] = e else failed = code end
+	end
+	if plan.linked then write(Roster.UnlinkAlt, { alt = plan.new, main = plan.old }, opts) end
+	if plan.returning then
+		write(Roster.SetStatus, { member = plan.new, status = plan.status, reason = Roster.MAIN_CHANGED }, opts)
+	else
+		write(Members().Join, { member = plan.new, faction = plan.faction, nights = draft.nights,
+			decl = { class = draft.class, status = plan.status } }, config, opts)
+	end
+	write(Roster.SetStatus, { member = plan.old, status = "INACTIVE", reason = Roster.MAIN_CHANGED }, opts)
+	if draft.link then
+		write(Roster.LinkAlt, { alt = plan.old, main = plan.new }, opts)   -- its alts follow it (Members.State)
+	else
+		for _, alt in ipairs(plan.alts) do
+			write(Roster.UnlinkAlt, { alt = alt, main = plan.old }, opts)
+			write(Roster.LinkAlt, { alt = alt, main = plan.new }, opts)
+		end
+	end
+	if failed then return nil, failed end
+	return written
+end
+
 ---------------------------------------------------------------------------------------------------------------------
 -- Requests: what a player asks, what an officer approves
 
@@ -474,7 +558,8 @@ local function pendingFor(R, kind, season, key)
 end
 
 -- Checks a request against the ledger. Returns the clean request (a new table, without id and state), or nil and a
--- code: "event", "from", "kind", "SEASON_*", "member" / "alt" / "main", "ALREADY_JOINED", "IS_ALT", "MAIN_UNKNOWN",
+-- code: "event", "from", "kind", "SEASON_*", "member" / "alt" / "main", "ALREADY_JOINED", "INACTIVE" (out of the roster: an
+-- officer takes them back in, nobody comes back as new), "IS_ALT", "MAIN_UNKNOWN",
 -- "ALT_IS_MAIN", "ALREADY_LINKED", "FACTION_MISMATCH", or the codes of Roster.Complete and the twin checks.
 local function checkRequest(L, req, config)
 	if type(req) ~= "table" then return nil, "event" end
@@ -491,10 +576,9 @@ local function checkRequest(L, req, config)
 		local cur = state.members[req.member]
 		-- a member already in the pool without a declaration (added by an officer, "Add the raid group") may still send
 		-- one: approved, it becomes a ROSTER_CHANGED of the officer (Roster.Approve)
+		if state.alts[req.member] and (cur or (config or Members().DefaultConfig()).mainOnly) then return nil, "IS_ALT" end
+		if cur and not playing(cur) then return nil, "INACTIVE" end
 		if cur and cur.declared then return nil, "ALREADY_JOINED" end
-		if not cur and state.alts[req.member] and (config or Members().DefaultConfig()).mainOnly then
-			return nil, "IS_ALT"
-		end
 		if cur and cur.class and req.class and req.class ~= cur.class then return nil, "SPEC_CLASS" end
 		local decl, code = Roster.Complete(req)
 		if not decl then return nil, code end
@@ -508,9 +592,9 @@ local function checkRequest(L, req, config)
 		if not isName(req.alt) or req.alt == req.main then return nil, "alt" end
 		if not isName(req.main) then return nil, "main" end
 		local main = state.members[req.main]
-		if not main then return nil, "MAIN_UNKNOWN" end
-		if state.members[req.alt] then return nil, "ALT_IS_MAIN" end
+		if not main or state.alts[req.main] then return nil, "MAIN_UNKNOWN" end
 		if state.alts[req.alt] then return nil, "ALREADY_LINKED" end
+		if state.members[req.alt] and playing(state.members[req.alt]) then return nil, "ALT_IS_MAIN" end
 		if req.faction and main.faction and req.faction ~= main.faction then return nil, "FACTION_MISMATCH" end
 		out.alt, out.main, out.faction = req.alt, req.main, req.faction
 	end

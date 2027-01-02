@@ -191,7 +191,10 @@ local function pool(self)
 	if kind == "LEDGER" then
 		local s = ledgerSeason(src)
 		if s then
-			for _, m in pairs(ns.Roster.State(src, s.id).members) do out[#out + 1] = poolEntry(m) end
+			local st = ns.Roster.State(src, s.id)
+			for name, m in pairs(st.members) do
+				if not st.alts[name] then out[#out + 1] = poolEntry(m) end   -- an old main linked as an alt is an alt (M11-2b)
+			end
 		end
 	elseif kind == "SNAPSHOT" then
 		for _, r in ipairs(src.r or {}) do out[#out + 1] = snapshotEntry(r) end

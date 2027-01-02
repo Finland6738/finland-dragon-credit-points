@@ -25,3 +25,4 @@ They record *why* the project is built a certain way. A decision that changes is
 | [0015](0015-the-kit-enters-fetched-not-loaded-and-not-shipped.md) | The kit enters: fetched at a tag, not loaded and not shipped | accepted |
 | [0016](0016-one-door-to-write-the-ledger.md) | One door to write the ledger | accepted |
 | [0017](0017-an-award-names-who-pays-and-who-won.md) | An award names who pays and who won, and only the roster rolls | accepted |
+| [0018](0018-the-roster-changes-with-events-read-in-one-order.md) | The roster changes with events read in one order | accepted |

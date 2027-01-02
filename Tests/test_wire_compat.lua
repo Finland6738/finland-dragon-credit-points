@@ -138,3 +138,45 @@ describe("1.0.5 and this version on the wire", function()
 		deepEq(seen, new)
 	end)
 end)
+
+-- M11-2b (ADR 0018): an officer still on 1.0.5 gets an event type it does not know, MEMBER_UNLINKED_ALT. The old side is its
+-- real Domain/Ledger.lua and Domain/Members.lua.
+describe("the ledger of 1.0.5 and a changed roster", function()
+	local A, S = "Aurel-Realm", "S1"
+	local function oldDomain()
+		local ns = {}
+		LoadInGame("Tests/fixtures/v1.0.5/Ledger.lua", "FinlandDragonCreditPoints", ns)
+		ns.Season = FDCP.Season
+		LoadInGame("Tests/fixtures/v1.0.5/Members.lua", "FinlandDragonCreditPoints", ns)
+		return ns
+	end
+
+	it("keeps the event, forwards it, and reads the same credits and the same new main", function()
+		local L = FDCP.Ledger.New()
+		assert(FDCP.Season.Open(L, { author = A, ts = 1, season = S, instances = { { id = 409, size = 40 } }, startCredits = 2 }))
+		for i, n in ipairs({ "Bryn", "Corin" }) do assert(FDCP.Members.Join(L, { author = A, ts = 1 + i, season = S, member = n })) end
+		for i, n in ipairs({ "Corinalt", "Dara" }) do
+			assert(FDCP.Members.LinkAlt(L, { author = A, ts = 3 + i, season = S, alt = n, main = "Corin" }))
+		end
+		assert(FDCP.Council.Adjust(L, { author = A, ts = 7, season = S, member = "Corin", delta = 6, reason = "MISTAKE" }))
+		assert(FDCP.Roster.UnlinkAlt(L, { author = A, ts = 8, season = S, alt = "Dara" }))
+		assert(FDCP.Roster.ChangeMain(L, { author = A, ts = 9, season = S, old = "Corin", new = "Corinalt", link = true }))
+
+		local old = oldDomain()
+		local theirs = old.Ledger.New()
+		local report = old.Ledger.Merge(theirs, FDCP.Ledger.Since(L))
+		eq(report.added, FDCP.Ledger.Count(L)); eq(#report.invalid, 0)
+		deepEq(old.Ledger.Heads(theirs), FDCP.Ledger.Heads(L), "no hole: the sync does not ask again")
+		eq(old.Ledger.Stats(theirs).unreadable, 2, "the two unlinks")
+		deepEq(old.Ledger.Credits(theirs, S), FDCP.Ledger.Credits(L, S))
+		-- what it forwards is whole
+		local back = FDCP.Ledger.New()
+		eq(FDCP.Ledger.Merge(back, old.Ledger.Since(theirs)).added, FDCP.Ledger.Count(L))
+		deepEq(FDCP.Roster.State(back, S).alts, { Corin = "Corinalt" })
+		-- what it sees: the new main is right; an unlinked alt and the old main are as before the change (said in ADR 0018)
+		local st = old.Members.State(theirs, S)
+		truthy(st.members.Corinalt); isNil(st.alts.Corinalt)
+		eq(st.alts.Dara, "Corin", "still linked there")
+		isNil(st.alts.Corin, "not an alt there")
+	end)
+end)

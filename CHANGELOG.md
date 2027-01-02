@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- **The roster can be changed** ([#140](https://github.com/Finland6738/finland-dragon-credit-points/issues/140), [ADR 0018](docs/adr/0018-the-roster-changes-with-events-read-in-one-order.md)). Who may manage the roster has **Edit…** in **Roster › Pool**, or clicks a player's row, also during a night or a loot session. The item whose roll is open goes on as it was; the next one follows the new roster. Tried offline, also with a simulated raid; not seen in the game: the windows, and how long a change by another officer takes to reach the master looter.
+  - **Correct** a member's class, specs, days and note.
+  - **Take out** a member and **bring them back**: out they cannot roll, back they have the credits they had.
+  - **Unlink** an alt linked by mistake. What it has already won stays charged to that main.
+  - **Change main** (the owner's decision: who changes main starts again as new). The new main has the credits of a late joiner, the old one leaves the roster with its past as it is and, unless the officer says no, becomes an alt of the new one. No credits move. One confirmation shows the credits before and after.
+  - Who is out of the roster asks an officer to come back and cannot join again as new. They no longer count for the credits of who joins late, and a night already played keeps its attendance.
+  - Version 1.0.5 reads the same credits and the same members. It does not know the new event of an unlinked alt: there the alt is still linked, and an old main is inactive instead of an alt. The master looter should have the new version.
+
 ### Fixed
 
 - **An award belongs to its raid night** ([#96](https://github.com/Finland6738/finland-dragon-credit-points/issues/96)). The loot session wrote the seconds since the game started in place of the date. So the award counted in the total, but not in the night's column of **Credits**, in **History › Nights** or in the community site's file, and the guild's own permissions were not applied to it. Now it has the server's date and names its night; the timers of a roll do not change. The same for the pieces of a legendary project. Tried offline through a whole session; not seen in the game: the award, its night and its date in the history.
@@ -36,7 +46,6 @@ All notable changes to this project are documented here. The format follows [Kee
   - Who is added, approved or linked during a session can roll from then on, also in the round that is open. A roll made before does not count: they press the button again.
   - In **Modify** and in the council's vote a player outside the roster cannot be chosen.
   - Version 1.0.5 follows the session as before, but there a player outside the roster does not see why the roll does not count: the master looter does. The session messages are at protocol 8, with one new message that older versions ignore. An award has one more optional field, the character that won when it is an alt; 1.0.5 shows the main.
-- **Decided for a later step** (documents only, nothing changes in the addon): who changes main starts again as a new player, with the guild's late-joiner rule, and no credits move (the owner's answer, [step M11-2b](docs/roadmap/M11-architecture.md)).
 - **One door to write the ledger** (code only; [ADR 0016](docs/adr/0016-one-door-to-write-the-ledger.md), step M11-1): `App/LedgerWriter.lua` gives every event its author, the server's time, the open season and the check of the permissions, in place of eleven files that each did it. It refuses a time that is not a date; what other officers wrote is still accepted. Messages and saved data keep their form: an award has one more optional field, its night, which 1.0.5 already reads. Not seen in the game.
 - **The interface kit is in the repository** (repository only, nothing changes for the player; [ADR 0015](docs/adr/0015-the-kit-enters-fetched-not-loaded-and-not-shipped.md)): [azeroth-kit](https://github.com/Finland6738/azeroth-kit) `v1.0.0` (same owner, GPL-3.0) is fetched with the libraries by `tools/kit.py fetch`, which `tools/fetch_libs.py` now calls. The game does not load it and the package does not hold it; `tools/check_package.py` fails if it would. The tools that fetch need Python 3.11 or later. What will be made again with it is planned in [M10](docs/roadmap/M10-the-kit.md) and not started. Nothing new to see in the game.
 - **The interface kit is now at `v1.1.0`** (repository only, nothing changes for the player): the copy is raised from `v1.0.0`, still not loaded and not in the package.

@@ -91,7 +91,8 @@ function Absence.Propose(L, season, nightId, opts)
 	local states, origins = N.Lineup(L, nightId)
 	local signups = opts.signups
 	for _, name in ipairs(N.PoolAt(L, rs, night, night.openedAt)) do
-		if not played[name] and not result.applied[name] then
+		-- who left the roster meanwhile, or changed main during the night, pays nothing (M11-2b)
+		if not played[name] and not result.applied[name] and ns.Roster.IsPlaying(rs.members[name]) then
 			local cause
 			if states[name] == "BENCH" then
 				if origins[name] == "SELF" then cause = "SELF_BENCH" end

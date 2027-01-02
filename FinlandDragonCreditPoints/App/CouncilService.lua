@@ -152,7 +152,10 @@ function CS:Pool()
 	local season = Lg and ns.Season.Current(Lg)
 	if not season then return {} end
 	local out = {}
-	for _, m in ipairs(ns.Roster.List(Lg, season.id, {})) do out[#out + 1] = m.member end
+	local alts = ns.Roster.State(Lg, season.id).alts   -- an old main linked as an alt has no credits to adjust (M11-2b)
+	for _, m in ipairs(ns.Roster.List(Lg, season.id, {})) do
+		if not alts[m.member] then out[#out + 1] = m.member end
+	end
 	table.sort(out)
 	return out
 end

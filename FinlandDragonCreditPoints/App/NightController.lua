@@ -111,8 +111,7 @@ local function writable(self) return LW().Ready(self:Ledger(), "night.run") end
 -- The main of a character in the season's pool (an alt counts for its main), or nil.
 local function mainOf(rs, name)
 	local full = ns.GuildRanks and ns.GuildRanks.FullName(name) or name   -- "Fox" is "Fox-<this realm>" in the ledger
-	if rs.members[full] then return full end
-	return rs.alts[full]
+	return rs.alts[full] or (rs.members[full] and full) or nil   -- an old main linked as an alt is in both (M11-2b)
 end
 
 -- Opens an official night. args = { instanceID?, difficulty?, bench? = {names}, ml?, eventID? }: `eventID` is the official

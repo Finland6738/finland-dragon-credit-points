@@ -69,6 +69,7 @@ Permissions.EVENT_PERMISSION = {
 	SEASON_BAND_SET = "season.manage",
 	MEMBER_JOINED = "roster.manage",
 	MEMBER_LINKED_ALT = "roster.manage",
+	MEMBER_UNLINKED_ALT = "roster.manage",
 	ROSTER_CHANGED = "roster.manage",
 	NIGHT_OPENED = "night.run",
 	NIGHT_CLOSED = "night.run",

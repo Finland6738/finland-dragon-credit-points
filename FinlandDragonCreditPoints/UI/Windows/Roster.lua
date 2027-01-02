@@ -4,8 +4,9 @@
 -- header names the faction of the player's guild (one guild is one faction in game: no faction switch, fix/roster-join).
 -- The header's buttons: for a player outside the pool "Join the roster" and "Link as alt", for a member without a
 -- declaration "Declare your specs" (UI/Windows/RosterForms.lua draws the forms), with the state of the player's own
--- request; for the officers "Add a player" and "Add the raid group", the status button of each row and the inbox of the
--- players' requests with the members still without a declaration.
+-- request; for the officers "Edit" (the members, to change one: a click on a player's row opens it on them, M11-2b), "Add a
+-- player" and "Add the raid group", the status button of each row and the inbox of the players'
+-- requests with the members still without a declaration.
 -- Reads App/RosterController.lua; it never touches the ledger itself. Lua 5.1; unprotected frames.
 local ADDON_NAME, ns = ...
 ns = ns or {}
@@ -59,6 +60,7 @@ end
 -- locale-key: ROSTER_ERR_MS1_REQUIRED ROSTER_ERR_DUPLICATE_SPEC ROSTER_ERR_SPEC_CLASS ROSTER_ERR_NO_CLASS
 -- locale-key: ROSTER_ERR_MAIN_UNKNOWN ROSTER_ERR_ALREADY_LINKED ROSTER_ERR_NOT_IN_RAID ROSTER_ERR_NOBODY_MISSING
 -- locale-key: ROSTER_ERR_REQUEST_PENDING ROSTER_ERR_REQUEST_CLOSED ROSTER_ERR_SEASON_CLOSED ROSTER_ERR_FACTION_MISMATCH
+-- locale-key: ROSTER_ERR_INACTIVE ROSTER_ERR_NOT_LINKED ROSTER_ERR_ALT_IS_MAIN
 function RosterWindow.ErrorText(code)
 	local key = "ROSTER_ERR_" .. tostring(code)
 	if L[key] ~= key then return L[key] end
@@ -148,6 +150,9 @@ local function buildRow(card, i)
 	r.status:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
 	r.status:SetPoint("RIGHT", r, "RIGHT", 0, 0)
 	r:EnableMouse(true)
+	r:SetScript("OnMouseUp", function()
+		if r.member and ns.RosterForms and RC():Can("roster.manage") == true then ns.RosterForms:OpenEdit(r.member) end
+	end)
 	Widgets.NameTip(r, { r.name, r.spec })
 	r:Hide()
 	return r
@@ -178,12 +183,14 @@ function RosterWindow:BuildPool(pane)
 	pool.eyebrow:SetPoint("TOPLEFT", pane, "TOPLEFT", 0, -4)
 	pool.eyebrow:SetText(L["ROSTER_POOL_TITLE"]:upper())
 
-	-- the header's buttons, right to left: the officers' two, then the player's
+	-- the header's buttons, right to left: the officers' three, then the player's
 	local function forms() return ns.RosterForms end
 	pool.addRaid = Widgets.Button(pane, { text = L["ROSTER_ADD_RAID"], style = "secondary", width = 120, height = 28,
 		onClick = function() RosterWindow:OnAddRaid() end })
 	pool.add = Widgets.Button(pane, { text = L["ROSTER_ADD_PLAYER"], style = "secondary", width = 110, height = 28,
 		onClick = function() if forms() then forms():OpenAdd() end end })
+	pool.edit = Widgets.Button(pane, { text = L["ROSTER_EDIT"], style = "secondary", width = 90, height = 28,
+		onClick = function() if forms() then forms():OpenEdit() end end })
 	pool.join = Widgets.Button(pane, { text = L["ROSTER_JOIN"], style = "primary", width = 120, height = 28,
 		onClick = function() if forms() then forms():OpenJoin() end end })
 	pool.alt = Widgets.Button(pane, { text = L["ROSTER_LINK_ALT"], style = "ghost", width = 110, height = 28,
@@ -299,7 +306,7 @@ function RosterWindow:LayoutPool()
 	end
 	-- the header's buttons from the right, only the shown ones
 	local x = 0
-	for _, b in ipairs({ pool.addRaid, pool.add, pool.alt, pool.join }) do
+	for _, b in ipairs({ pool.addRaid, pool.add, pool.edit, pool.alt, pool.join }) do
 		b:ClearAllPoints()
 		if b:IsShown() then
 			b:SetPoint("TOPRIGHT", pool.pane, "TOPRIGHT", -x, 0)
@@ -384,7 +391,7 @@ end
 -- locale-key: ROSTER_MINE_REFUSED
 function RosterWindow.MineText(status)
 	local rec = status and status.request
-	if not rec then return "", "text-2" end
+	if not rec then return status and status.state == "INACTIVE" and L["ROSTER_ERR_INACTIVE"] or "", "text-2" end
 	local state = rec.state or "SENDING"
 	local what = rec.kind == "ALT" and L["ROSTER_MINE_ALT"]:format(short(rec.main or "")) or L["ROSTER_MINE_JOIN"]
 	if state == "REFUSED" then
@@ -395,14 +402,15 @@ function RosterWindow.MineText(status)
 end
 
 -- The player's buttons for where they stand: outside the pool "Join" and "Link as alt", in it without a declaration
--- "Declare your specs", nothing once declared or linked.
+-- "Declare your specs", nothing once declared or linked; who an officer took out may only ask to be an alt.
 function RosterWindow:RefreshMine(officer)
 	local pool = self.pool
 	local status = RC():MyStatus()
 	local state = status and status.state
 	pool.join:SetShown(state == "OUT" or state == "UNDECLARED")
 	pool.join:SetLabel(L[state == "UNDECLARED" and "ROSTER_DECLARE" or "ROSTER_JOIN"])
-	pool.alt:SetShown(state == "OUT")
+	pool.alt:SetShown(state == "OUT" or state == "INACTIVE")
+	pool.edit:SetShown(officer and status ~= nil)
 	pool.add:SetShown(officer and status ~= nil)
 	pool.addRaid:SetShown(officer and status ~= nil)
 	local text, tone = self.MineText(status)

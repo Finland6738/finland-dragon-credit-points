@@ -29,7 +29,7 @@ The buttons at the top right depend on where you stand in the open season:
 
 Under the buttons a line follows your request: *waiting to be sent* (a chat lockdown, for example), *sent, waiting for an officer*, *received by an officer, pending*, *approved* or *rejected*. If no officer was online, the addon sends the request again once after your next login. You can send a new request after 30 seconds; it replaces your pending one.
 
-Your declaration is fixed for the season once approved: to change it later, ask an officer.
+Your declaration is fixed for the season once approved: to change it later, ask an officer. Ask an officer too if you want to **change main**, or if an alt is linked to the wrong player. If an officer took you out of the roster, you cannot join again as a new player: an officer brings you back, with the credits you had.
 
 ### Officers
 
@@ -40,7 +40,23 @@ Anyone with the permission *manage the roster* (officers by default) also sees:
 - **Add a player**: a list of the raid group's and the guild's characters who are not in the pool (the raid first, with the class read from the game). Pick one, fill MS1 (and MS2, OS, days, note if you know them), press **Add to the roster** and confirm: the window shows the credits the player starts with (the guild's late-joiner rule).
 - **Both ways work during a night or a loot session.** The master looter sees by name who in the raid is outside the roster; once added, they can roll without making the session again. If you are not the master looter, they get your addition with the officers' sync, usually within seconds.
 - **Add the raid group**: adds in one go every guild member of your raid who is not in the pool yet, after a confirmation that lists them. They join **without a declaration** (only the class), with the late-joiner credits; each of them then sends **Declare your specs** from their own window, and you approve it. Players from outside the guild are never added.
+- **Edit…**, or a click on a player's row: changes a member of the roster (see below).
 - Under the requests, the line **Without a declaration** lists the members who still have to declare.
+
+### Changing the roster (officers)
+
+**Edit…** lists the members of the season, the ones who are out at the end. Choose one. You can do it during a night or a loot session too: the item whose roll is open goes on as it was, the next one follows the new roster. Every change is in the ledger with your name.
+
+- **Correct the declaration**: class, MS1, MS2, OS, days and note, then **Save**. Another class asks for its specs again. The credits do not change.
+- **Take out…**: after a confirmation the member leaves the roster. From the next item they and their alts cannot roll. The credits stay. **Bring back…** puts them in again as a raider, with the same credits.
+- **Unlink an alt…**: for an alt linked by mistake. It no longer uses the credits of that main, and cannot roll until it is linked again or joins. What it has already won stays charged to that main.
+- **Change main…**: choose the new character. First come the player's own alts, then the members who are out, then the raid and the guild. The line under the list shows the credits before and after, and the confirmation shows them again.
+  - The new main **starts again as a new player**, with the guild's late-joiner rule: with the "Patto" rules, the fewest credits of the roster. No credits move.
+  - The old main leaves the roster, and what it paid stays as it is. With the switch on (it is, unless you turn it off) it becomes an **alt of the new main** and uses the new main's credits. Its other alts go to the new main.
+  - If the new main was a main before, it has the credits it left with.
+  - The new main has no declaration yet: the player sends **Declare your specs**, or you fill it in with **Edit…**.
+
+Two officers who make the same change get it once; the second reads why nothing was written. Officers who still have version 1.0.5 do not see an unlinked alt or an old main as an alt: the master looter should have the new version.
 
 Members see the pool but no officer buttons and no requests. On a member's client, which holds no ledger of its own, the Pool shows the join buttons and points to the **Credits** tab, which shows the officers' table.
 
