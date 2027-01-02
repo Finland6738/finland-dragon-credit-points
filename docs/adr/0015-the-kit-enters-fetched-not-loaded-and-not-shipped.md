@@ -11,7 +11,7 @@ On 2027-01-01 the owner chose to add `v1.0.0` to every addon and to write the pl
 
 ## Decision
 
-1. `.pkgmeta` names `FinlandDragonCreditPoints/Libs/AzerothKit` at the tag `v1.0.0`, like the libraries. The copy is fetched, never committed and never edited. Raised to `v1.1.0` on 2027-01-02 (point 7).
+1. `.pkgmeta` names `FinlandDragonCreditPoints/Libs/AzerothKit` at the tag `v1.0.0`, like the libraries. The copy is fetched, never committed and never edited. Raised to `v1.1.0`, then `v1.2.0`, on 2027-01-02 (point 7).
 2. `tools/kit.py` is the exact copy of the kit's file at that tag, and `kit.toml` says what differs here (name, prefix `FDCP`, folder, TOC files, languages).
 3. **One fetcher:** `python tools/kit.py fetch` takes the libraries and the kit. `tools/fetch_libs.py` stays as a door to it, because the documents and the test runner call it, and as the reading of the list that `tools/check_package.py` uses. Two fetchers would delete each other's folders.
 4. **Nothing loads the kit** until the refactor: no TOC and no `embeds.xml` names it.

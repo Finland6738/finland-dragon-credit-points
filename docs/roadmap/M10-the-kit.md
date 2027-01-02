@@ -4,7 +4,7 @@
 
 **Exit criterion:** no copy is left, and a release with the kit is out.
 
-**Where it stands (2027-01-02).** The kit is in the repository at `v1.1.0` (M10-1 brought `v1.0.0`): fetched, checked, not loaded, not in the package. **M10-2 to M10-9 are planned, not started: the owner opens them.** Until then a session skips them. This page is a proposal, made from the code of both sides.
+**Where it stands (2027-01-02).** The kit is in the repository at `v1.2.0` (M10-1 brought `v1.0.0`): fetched, checked, not loaded, not in the package. **M10-2 to M10-9 are planned, not started: the owner opens them.** Until then a session skips them. This page is a proposal, made from the code of both sides.
 
 ## Rules
 
