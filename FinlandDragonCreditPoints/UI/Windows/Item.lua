@@ -35,7 +35,7 @@ function ItemWindow.BuildLines(data, openMember)
 	add(L["ITEM_OWNERS_HEAD"]:upper(), { head = true })
 	if #data.owners == 0 then add(L["ITEM_NO_OWNERS"], { token = "text-3" }) end
 	for _, o in ipairs(data.owners) do
-		add(L["ITEM_OWNER_LINE"]:format(short(o.member), o.count), { token = "text-1",
+		add(L["ITEM_OWNER_LINE"]:format(short(o.char or o.member), o.count), { token = "text-1",
 			onClick = openMember and function() openMember(o.member) end or nil })
 	end
 	add("")
@@ -43,7 +43,7 @@ function ItemWindow.BuildLines(data, openMember)
 	if #data.drops == 0 then add(L["ITEM_NO_DROPS"], { token = "text-3" }) end
 	for i = #data.drops, 1, -1 do
 		local d = data.drops[i]
-		local to = d.target == "member" and short(d.member) or L["HISTORY_TARGET_" .. d.target:upper()]
+		local to = d.target == "member" and short(d.char or d.member) or L["HISTORY_TARGET_" .. d.target:upper()]
 		local text = L["ITEM_DROP_LINE"]:format(ns.MemberWindow.DayOf(d.nightDate), to, num(d.cost))
 		if d.voided then text = text .. " " .. L["ITEM_DROP_VOIDED"] end
 		add(text, { token = d.voided and "text-3" or "text-2",

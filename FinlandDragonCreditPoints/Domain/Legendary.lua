@@ -4,7 +4,7 @@
 -- A project is folded from three ledger events of the season, all through the permission gate of Ledger.Append
 -- (night.run, Domain/Permissions.lua):
 --   LEGENDARY_PROJECT_OPENED{name, item, pieces, builder?, queue?}   the project; its id is this event's id
---   LEGENDARY_PROJECT_PAID{ref, item, member, cost, award, night?}   a chain piece awarded to `member` (`award` = the
+--   LEGENDARY_PROJECT_PAID{ref, item, member, cost, award, night?, char?}   a chain piece awarded to `member` (`award` = the
 --                                                                    ITEM_AWARDED that charged the credits)
 --   LEGENDARY_PROJECT_CLOSED{ref, outcome, reason?}                  COMPLETED (the legendary is built) or ABANDONED
 -- `name` is the name the officers give the project (data, like a season's label), `item` the final item, `pieces` the
@@ -132,7 +132,7 @@ function Legendary.Projects(L, season)
 		local project = byId[p.ref]
 		if project and project.open then
 			if e.type == "LEGENDARY_PROJECT_PAID" then
-				local entry = { id = e.id, ts = e.ts, item = p.item, member = p.member, cost = p.cost, award = p.award }
+				local entry = { id = e.id, ts = e.ts, item = p.item, member = p.member, char = p.char, cost = p.cost, award = p.award }
 				if p.award and Lg.IsVoided(L, p.award) then
 					project.voided[#project.voided + 1] = entry
 				else
@@ -267,9 +267,9 @@ local function openProject(L, ref)
 	return project
 end
 
--- Records a chain piece paid: LEGENDARY_PROJECT_PAID{ref, item, member, cost, award, night?}. draft = { author, ts, ref (the
--- project), item (a piece of the project), member, cost, award? (the ITEM_AWARDED id), night? }. The event takes the project's
--- season. Returns the stored event, or nil and a code: PROJECT_UNKNOWN, PROJECT_CLOSED, NOT_A_PIECE, or a Ledger.Append
+-- Records a chain piece paid: LEGENDARY_PROJECT_PAID{ref, item, member, char?, cost, award, night?}. draft = { author, ts, ref
+-- (the project), item (a piece of the project), member (who paid), char? (the alt of `member` that received it, M11-2), cost,
+-- award? (the ITEM_AWARDED id), night? }. The event takes the project's season. Returns the stored event, or nil and a code: PROJECT_UNKNOWN, PROJECT_CLOSED, NOT_A_PIECE, or a Ledger.Append
 -- code.
 function Legendary.Pay(L, draft, opts)
 	if type(draft) ~= "table" then return nil, "event" end
@@ -282,7 +282,7 @@ function Legendary.Pay(L, draft, opts)
 	if not isPiece then return nil, "NOT_A_PIECE" end
 	return Ledger().Append(L, { author = draft.author, ts = draft.ts, season = project.season,
 		type = "LEGENDARY_PROJECT_PAID",
-		payload = { ref = project.id, item = draft.item, member = draft.member, cost = draft.cost, award = draft.award,
+		payload = { ref = project.id, item = draft.item, member = draft.member, char = draft.char, cost = draft.cost, award = draft.award,
 			night = draft.night } }, opts)
 end
 

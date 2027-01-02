@@ -15,7 +15,7 @@ One file per milestone; each file lists the **development steps** of that milest
 | **M8** | [M8-integrations.md](M8-integrations.md) | A public read-only API for other addons (Azeroth Accord); the raid readiness check (enchants and consumables) with its tab and notify button | 3 | another addon reading it; the readiness check in a raid |
 | **M9** | [M9-azeroth-lib.md](M9-azeroth-lib.md) | The shared library AzerothLib: four modules in the code (M9-1, done offline); what is left waits for the interface kit and for the owner's go | 5 | the checklist, once, before the release |
 | **M10** | [M10-the-kit.md](M10-the-kit.md) | The interface kit azeroth-kit: in the repository (M10-1, done); the refactor onto it is planned, not started: the owner opens it | 9 | the new look and widgets, page by page |
-| **M11** | [M11-architecture.md](M11-architecture.md) | One door for the ledger, one context for the loot session, the bank, and a release of corrections before the kit; then the test of the layers and smaller files after it. Planned, not started: the owner opens it | 8 | the checklist before the release of corrections |
+| **M11** | [M11-architecture.md](M11-architecture.md) | One door for the ledger, one context for the loot session, the changes of the roster, the bank, and a release of corrections before the kit; then the test of the layers and smaller files after it. M11-1 and M11-2 done offline, the owner opens the others | 9 | the checklist before the release of corrections |
 
 ## Order and dependencies
 

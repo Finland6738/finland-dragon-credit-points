@@ -144,7 +144,7 @@ local function details(i, project)
 	end
 	if #project.paid == 0 then return say(L()["LEGENDARY_NO_PAID"]) end
 	for _, entry in ipairs(project.paid) do
-		say(L()["LEGENDARY_PAID_LINE"]:format(itemText(entry.item), short(entry.member), num(entry.cost)))
+		say(L()["LEGENDARY_PAID_LINE"]:format(itemText(entry.item), short(entry.char or entry.member), num(entry.cost)))
 	end
 end
 

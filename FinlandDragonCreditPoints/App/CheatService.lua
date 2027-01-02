@@ -47,6 +47,12 @@ local function slotsOf(gear)
 	return out
 end
 
+-- The flags name the character that answered; the credits, and so the penalty, are its main's (M11-2).
+local function holder(L, name)
+	local season = L and ns.Season.Current(L)
+	return season and ns.SessionContext.MainOf(L, season.id, name) or name
+end
+
 function CheatService:Decorate(board)
 	if type(board) ~= "table" or type(board.flags) ~= "table" then return board end
 	local L = ledger()
@@ -57,7 +63,7 @@ function CheatService:Decorate(board)
 	for _, f in ipairs(board.flags) do
 		local cause = ns.Flags.CheatCause(f)
 		if cause then
-			f.applied = applied[ns.Cheat.Key(f.player, cause, itemID, board.sid)] ~= nil or nil
+			f.applied = applied[ns.Cheat.Key(holder(L, f.player), cause, itemID, board.sid)] ~= nil or nil
 			local gear = type(board.gear) == "table" and board.gear[f.player] or nil
 			if IC and board.host and self.INSPECTED[cause] and gear then
 				local seen = IC:Seen(f.player)
@@ -74,7 +80,8 @@ end
 -- Writes the penalty of `target` ({ member, cause, item, sid, amount? }). Returns the event, or nil and a code.
 function CheatService:Penalize(target)
 	if type(target) ~= "table" then return nil, "NO_PROPOSAL" end
-	local e, code = ns.LedgerWriter.PenalizeCheat(ledger(), { member = target.member, cause = target.cause,
+	local L = ledger()
+	local e, code = ns.LedgerWriter.PenalizeCheat(L, { member = holder(L, target.member), cause = target.cause,
 		item = target.item, sid = target.sid, amount = target.amount or self:Amount() })
 	if not e then return nil, code end
 	emit("COUNCIL_CORRECTED", e)
@@ -127,11 +134,12 @@ function CheatService:AutoApply(s)
 	for _, item in ipairs(s.items) do
 		for _, f in ipairs(type(item.flagged) == "table" and item.flagged or {}) do
 			local cause = ns.Flags.CheatCause(f)
-			if cause and not applied[ns.Cheat.Key(f.player, cause, item.itemID, s.id)] then
+			local key = cause and ns.Cheat.Key(holder(L, f.player), cause, item.itemID, s.id)
+			if cause and not applied[key] then
 				local e = self:Penalize({ member = f.player, cause = cause, item = item.itemID, sid = s.id })
 				if e then
 					written[#written + 1] = e
-					applied[ns.Cheat.Key(f.player, cause, item.itemID, s.id)] = e.id
+					applied[key] = e.id
 				end
 			end
 		end

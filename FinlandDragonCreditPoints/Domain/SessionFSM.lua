@@ -37,6 +37,16 @@
 -- one the raid rolled against and a resumed session computes the same thing. One item is in progress at a time:
 -- the next roll opens only after the previous item is assigned, so its winner's credits are already charged.
 --
+-- The roster (M11-2, ADR 0017): env.roster (App/SessionContext.lua) says, by character, which main holds the credits, the
+-- credits and the nights of that main, and whose main is inactive. It is frozen on the item too (item.mains, item.credits,
+-- item.nights, item.inactive). A character without a main there is outside the roster, nobody would pay for them: their
+-- answer and their choice as a winner are refused (NOT_IN_ROSTER; INACTIVE for a main set inactive), their roll is kept
+-- with that code (`no`) and never counts. While the item is in progress a player who enters the roster is admitted (never
+-- the contrary): they may answer and roll in the first round or the free roll still open, and may be chosen. An award
+-- names the main that pays (`member`) and, when another character won, that character (`char`); the session itself keeps
+-- the character (item.award.member): the delivery and the announcements follow it. Without env.roster (a session that has
+-- no guild ledger) nobody is outside and the winner pays.
+--
 -- Legendary chain pieces (§3.7, M5-6): LOOT_OPENED marks an item that is a piece of an open project (env.legendary =
 -- Domain/Legendary.lua Pieces) unless legendary.mode is "roll"; it costs legendary.chainPieceCost for every response.
 -- When its turn comes (OPEN_ROLL) no round opens: the proposal names the project's receiver (Legendary.Recipient: the
@@ -72,6 +82,9 @@ FSM.ML_REASONS = {
 
 -- What happens to a rejected item (§3.4 "Rifiuta").
 FSM.REJECT_THEN = { PENDING = true, REOPEN = true, NEXT_TIER = true, BANK = true, DISENCHANT = true }
+
+-- The codes of a player the roster keeps out of a roll (M11-2).
+FSM.ROSTER_CODES = { NOT_IN_ROSTER = true, INACTIVE = true }
 
 -- Proposal flags that do not stop an automatic award: everything else needs the ML.
 FSM.INFO_FLAGS = { DISCARDED_ROLLS = true }
@@ -263,11 +276,28 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- Rounds and the award algorithm
 
+-- The code that keeps a player out because of the roster frozen on the item (M11-2), or nil.
+local function barred(item, player)
+	if type(item) ~= "table" or type(item.mains) ~= "table" then return nil end
+	if item.mains[player] == nil then return "NOT_IN_ROSTER" end
+	if type(item.inactive) == "table" and item.inactive[player] then return "INACTIVE" end
+	return nil
+end
+FSM.Barred = barred
+
+local function rosterOf(s, env)
+	local roster = env.roster
+	if type(roster) == "function" then roster = roster(priorityRules(s).metric == "creditsPerNight") end
+	return type(roster) == "table" and type(roster.main) == "table" and roster or nil
+end
+
 local function eligible(s, item, player)
 	if type(item.present) == "table" and item.present[player] ~= true then return false, "NOT_PRESENT" end
 	if priorityRules(s).requireAddon and type(item.addon) == "table" and item.addon[player] ~= true then
 		return false, "NO_ADDON"
 	end
+	local code = barred(item, player)
+	if code then return false, code end
 	return true
 end
 
@@ -308,6 +338,35 @@ local function openRound(s, index, round, effects)
 	end
 	fx(effects, { type = "OPEN_ROUND", item = index, kind = round.kind, stage = round.stage, tier = round.tier,
 		among = copy(round.among), collect = round.collect, deadline = round.deadline })
+	if round.among == nil and item.mains then fx(effects, { type = "WHO_ROLLS", item = index }) end
+end
+
+-- Who entered the roster since the roll of the item in progress opened (an officer added them, approved their request,
+-- linked their alt or made them active again): they get their main, its credits and its nights, and may roll from now on.
+-- Nobody is taken out of an item in progress.
+local function admit(s, env)
+	local item = current(s)
+	if not item or type(item.mains) ~= "table" then return end
+	local roster = rosterOf(s, env)
+	if not roster then return end
+	local any = false
+	for player, main in pairs(roster.main) do
+		if barred(item, player) and not (roster.inactive and roster.inactive[player]) then
+			item.mains[player] = main
+			item.credits[player] = roster.credits[player]
+			if item.nights and roster.nights then item.nights[player] = roster.nights[player] end
+			if item.inactive then item.inactive[player] = nil end
+			any = true
+		end
+	end
+	if any then item.untold = true end   -- a refused input gives no effects: the raid is told by the next accepted one
+end
+
+local function tellAdmitted(s, effects)
+	local item = current(s)
+	if not item or not item.untold then return end
+	item.untold = nil
+	if s.state == "ROLLING" and item.round.among == nil then fx(effects, { type = "WHO_ROLLS", item = s.active }) end
 end
 
 local setProposal   -- below (the proposal of a chain piece is written when its turn comes)
@@ -319,10 +378,17 @@ local function openItem(s, index, now, env, effects)
 	item.hold = nil
 	item.present = copy(s.raid.present)
 	item.addon = copy(s.raid.addon)
-	local credits = env.credits
-	if type(credits) ~= "table" and env.ledger and Ledger() then credits = Ledger().Credits(env.ledger, s.season) end
+	local roster = rosterOf(s, env)
+	local credits, nights = env.credits, env.nights
+	if roster then
+		credits, nights = roster.credits, roster.nights
+	elseif type(credits) ~= "table" and env.ledger and Ledger() then
+		credits = Ledger().Credits(env.ledger, s.season)
+	end
+	item.untold = nil
 	item.credits = copy(type(credits) == "table" and credits or {})
-	item.nights = copy(type(env.nights) == "table" and env.nights or nil)
+	item.nights = copy(type(nights) == "table" and nights or nil)
+	item.mains, item.inactive = roster and copy(roster.main) or nil, roster and copy(roster.inactive) or nil
 	item.responses, item.rounds, item.proposal, item.rule = {}, {}, nil, nil
 	item.verdicts, item.equipped, item.gear = nil, nil, nil
 	item.discarded, item.history, item.dropped, item.votes, item.voteClosed = nil, nil, nil, nil, nil
@@ -349,7 +415,7 @@ local function allRolled(s, item)
 	local rollMin, rollMax = cfg.rollMin or 1, cfg.rollMax or 100
 	local rolled = {}
 	for _, r in ipairs(round.rolls) do
-		if r.min == rollMin and r.max == rollMax and not r.nb then rolled[r.player] = true end   -- a typed roll is not one
+		if r.min == rollMin and r.max == rollMax and not r.nb and not r.no then rolled[r.player] = true end   -- a typed roll is not one
 	end
 	if round.among ~= nil then
 		for _, p in ipairs(round.among) do
@@ -403,7 +469,9 @@ function FSM.Flags(s, index)
 	local rolls = {}
 	local firstRound = (item.rounds and item.rounds[1]) or item.round
 	for _, r in ipairs(firstRound and firstRound.rolls or {}) do
-		if rolls[r.player] == nil and r.min == rollMin and r.max == rollMax and not r.nb then rolls[r.player] = r.value end
+		if rolls[r.player] == nil and r.min == rollMin and r.max == rollMax and not r.nb and not r.no then
+			rolls[r.player] = r.value
+		end
 	end
 	local decided = type(item.rule) == "table"
 	return ns.Flags.Evaluate({ responses = item.responses, verdicts = item.verdicts or {}, gear = item.gear, main = main,
@@ -516,11 +584,19 @@ local function confirm(s, index, now, env, effects, auto)
 	if p.winner == nil then return nil, "NO_WINNER" end
 	if p.cost == nil then return nil, "NO_COST" end
 	if not env.ledger then return nil, "NO_LEDGER" end
+	-- who pays (M11-2): the main of the character that won
+	local target, payer = targetOf(p), p.winner
+	local mains = item.mains or (rosterOf(s, env) or {}).main   -- an item opened by 1.0.5 and confirmed after the update has none
+	if target == "member" and mains then
+		payer = mains[p.winner]
+		if payer == nil then return nil, "NOT_IN_ROSTER" end
+	end
+	local char = payer ~= p.winner and p.winner or nil
 	-- `now` is the session's clock, for its timers; the events take the time and the night the caller gives
 	local ts, night = now, nil
 	if type(env.stamp) == "function" then ts, night = env.stamp(s.season) end
 	local payload = {
-		target = targetOf(p), member = p.winner, item = item.itemID, cost = p.cost, response = p.response,
+		target = target, member = payer, char = char, item = item.itemID, cost = p.cost, response = p.response,
 		tier = p.tier, roll = p.roll, reroll = p.reroll, credits = p.credits,
 		reasons = copy(p.reasons), flags = copy(p.flags), rivals = copy(p.rivals),
 		session = s.id, encounter = s.encounter, night = night,
@@ -551,12 +627,13 @@ local function confirm(s, index, now, env, effects, auto)
 		author = s.ml, ts = ts, season = s.season, type = "ITEM_AWARDED", payload = payload,
 	}, env.opts)
 	if not e then return nil, code end
-	item.award = { event = e.id, member = p.winner, target = payload.target, cost = p.cost, ts = now }
+	-- `member` is here the character: who receives the item
+	item.award = { event = e.id, member = p.winner, main = char and payer or nil, target = payload.target, cost = p.cost, ts = now }
 	-- A chain piece given to a character (M5-6): the project records it (LEGENDARY_PROJECT_PAID, same gate). The credits
 	-- are the award's; if the project closed meanwhile the award stands and the master looter sees why it is not counted.
 	if isPiece(item) and payload.target == "member" then
 		local paid, why = ns.Legendary.Pay(env.ledger, { author = s.ml, ts = ts, ref = item.legendary.project,
-			item = item.itemID, member = p.winner, cost = p.cost, award = e.id, night = night }, env.opts)
+			item = item.itemID, member = payer, char = char, cost = p.cost, award = e.id, night = night }, env.opts)
 		if paid then
 			item.legendary.paid = paid.id
 			fx(effects, { type = "LEGENDARY_PAID", item = index, project = item.legendary.project, event = paid.id,
@@ -601,6 +678,10 @@ local function modify(s, index, by, now, change, effects)
 		end
 		if winner == nil then winner = p.winner end
 		winnerChanged = winner ~= p.winner
+		if target == "member" and winner ~= nil then
+			local code = barred(item, winner)
+			if code then return nil, code end
+		end
 		if target == "member" then
 			cost, response = costFor(s, item, winner)
 			tier = response and responseTiers(s)[response] or nil
@@ -783,9 +864,33 @@ function H.REMOVE_ITEM(s, input)
 	return true
 end
 
--- START: "Avvia sessione": the categories and costs go to the raid.
+-- Who of the raid the roster keeps out (M11-2): { outside = { names }, inactive = { names }, nobody = code | nil }. `nobody`:
+-- nobody could roll, because the roster is empty (ROSTER_EMPTY) or has nobody of this raid (NOBODY_IN_ROSTER). nil when the
+-- roster or the raid is not known.
+function FSM.RosterGaps(s, roster)
+	local present = type(s) == "table" and type(s.raid) == "table" and s.raid.present or nil
+	if type(roster) ~= "table" or type(roster.main) ~= "table" then return nil end
+	local out = { outside = {}, inactive = {}, nobody = next(roster.main) == nil and "ROSTER_EMPTY" or nil }
+	if type(present) ~= "table" then return out end
+	local can, seen = false, false
+	for _, p in ipairs(sortedKeys(present)) do
+		if present[p] == true then
+			seen = true
+			if roster.main[p] == nil then out.outside[#out.outside + 1] = p
+			elseif roster.inactive and roster.inactive[p] then out.inactive[#out.inactive + 1] = p
+			else can = true end
+		end
+	end
+	if seen and not can then out.nobody = out.nobody or "NOBODY_IN_ROSTER" end
+	return out
+end
+
+-- START: "Avvia sessione": the categories and costs go to the raid. Refused while nobody of the raid could roll because of
+-- the roster (ROSTER_EMPTY, NOBODY_IN_ROSTER: M11-2).
 function H.START(s, input, env, effects)
 	if s.state ~= "COLLECTING" then return nil, "BAD_STATE" end
+	local gaps = FSM.RosterGaps(s, rosterOf(s, env))
+	if gaps and gaps.nobody then return nil, gaps.nobody end
 	s.state = "ANNOUNCING"
 	s.startedAt = input.ts
 	local list = {}
@@ -837,7 +942,7 @@ function H.RESPONSE(s, input)
 	if not ok then return nil, code end
 	if item.responses[input.player] ~= nil then
 		for _, r in ipairs(item.round.rolls) do
-			if r.player == input.player and not r.nb then return nil, "RESPONSE_LOCKED" end
+			if r.player == input.player and not r.nb and not r.no then return nil, "RESPONSE_LOCKED" end
 		end
 	end
 	item.responses[input.player] = response
@@ -855,7 +960,9 @@ end
 -- ROLL{player, value, min, max, nb?}: a /roll seen in the chat while a round is open. Every roll is kept: Priority decides
 -- which are valid and lists the others with a code (NO_ADDON, NOT_1_100, DUPLICATE, ...), so the ML sees them. `nb`
 -- (M7-2d): the roll listener found no click on the popup's Roll button for it (rule session.buttonRollsOnly): Priority
--- discards it as NOT_FROM_BUTTON, and it neither uses the player's turn nor locks their response.
+-- discards it as NOT_FROM_BUTTON, and it neither uses the player's turn nor locks their response. `no` (M11-2) is the code of
+-- a player the roster keeps out at that moment: the roll never counts, also when they enter the roster later, and they
+-- roll again.
 function H.ROLL(s, input)
 	local item = current(s)
 	if s.state ~= "ROLLING" then return nil, "NO_ROUND_OPEN" end
@@ -863,7 +970,7 @@ function H.ROLL(s, input)
 	if not isNum(input.value) or not isNum(input.min) or not isNum(input.max) then return nil, "value" end
 	local rolls = item.round.rolls
 	rolls[#rolls + 1] = { player = input.player, value = input.value, min = input.min, max = input.max, ts = input.ts,
-		nb = input.nb == true or nil }
+		nb = input.nb == true or nil, no = barred(item, input.player) }
 	return true
 end
 
@@ -953,7 +1060,7 @@ end
 -- `by` is the voter (the protocol takes it from the sender, never from a field); the latest vote of a member replaces
 -- the earlier one. env.isCouncil(name) (the controller's: Domain/Council.lua membership, rank or list, and presence)
 -- refuses a voter who is not on the council (NOT_COUNCIL); without it every voter counts. The choice is a player who
--- was present when the roll opened (NOT_PRESENT otherwise; anyone when presence is not known). In awardMode "auto" a
+-- was present when the roll opened (NOT_PRESENT otherwise; anyone when presence is not known) and is in the roster (M11-2). In awardMode "auto" a
 -- vote for another player than the proposal's holds the automatic award: the master looter decides (AUTO_HELD).
 function H.VOTE(s, input, env, effects)
 	if s.state ~= "PROPOSAL" then return nil, "BAD_STATE" end
@@ -964,6 +1071,8 @@ function H.VOTE(s, input, env, effects)
 	if not isName(input.choice) then return nil, "choice" end
 	if type(env.isCouncil) == "function" and not env.isCouncil(input.by) then return nil, "NOT_COUNCIL" end
 	if type(item.present) == "table" and item.present[input.choice] ~= true then return nil, "NOT_PRESENT" end
+	local code = barred(item, input.choice)
+	if code then return nil, code end
 	item.votes = item.votes or {}
 	item.votes[input.by] = input.choice
 	fx(effects, { type = "VOTED", item = s.active, by = input.by, choice = input.choice })
@@ -1153,8 +1262,8 @@ function FSM.Restore(t)
 end
 
 -- Applies one input, then the automatic phases. input = { type, ts, by?, ... } (see the handlers); env = { ledger,
--- opts (the trust gate of Ledger.Append), credits? ({[member] = n}; default: the ledger's credits of the season),
--- nights?, stamp? }: stamp(season) gives the time and the open night of an award (the server's time, App/LedgerWriter.lua;
+-- opts (the trust gate of Ledger.Append), roster? (App/SessionContext.lua: a table, or a function that gives it), credits?
+-- ({[member] = n}, without a roster; default: the ledger's credits of the season), nights?, stamp? }: stamp(season) gives the time and the open night of an award (the server's time, App/LedgerWriter.lua;
 -- without it the input's `ts`, which is the clock of the timers, and no night). Returns true, nil, effects; or nil,
 -- code, {} (nothing changed): "READ_ONLY", "UNKNOWN_INPUT", "ts",
 -- "NOT_ML", "PAUSED", "ENDED" or the handler's code.
@@ -1168,8 +1277,10 @@ function FSM.Step(s, input, env)
 	end
 	env = type(env) == "table" and env or {}
 	local effects = {}
+	admit(s, env)
 	local ok, code = H[input.type](s, input, env, effects)
 	if not ok then return nil, code, {} end
+	tellAdmitted(s, effects)
 	if not QUIET[input.type] then
 		log(s, { ts = input.ts, type = input.type, by = input.by, item = input.index or s.active })
 	end

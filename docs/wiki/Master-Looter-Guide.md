@@ -12,6 +12,7 @@ This page is for the **master looter**: the player who opens the boss's body and
 
 - Set the loot method to **Master Looter** (the addon works from the master looter's client only) and the threshold to the quality the guild rolls for.
 - Everybody in the raid needs the addon active: only players with the addon can answer and roll. See [[Addon Check|Addon-Check]]. The Loot tab warns you, for example **3 raid members cannot roll**, with a **Notify in /raid** button (for who may use the addon check) that writes the notice for you.
+- Everybody must be in the **roster**: a main of the open season, or an alt linked to one. Who is not **cannot roll**. Before the start, and until the round closes, the Session page names who in the raid is outside the roster or inactive in it. Add them in **Roster › Pool** with **Add a player** or **Add the raid group**; a player can also ask with **Join the roster** or **Link as alt**. Any officer can do it: the addition reaches you with the officers' sync. With an empty roster the session does not start and the window says why.
 - Open the night ([[Roster and Nights|Roster-and-Nights]]) so the kills and the awards belong to it.
 
 ## A boss, step by step
@@ -21,9 +22,11 @@ This page is for the **master looter**: the player who opens the boss's body and
 3. **Check the list.** Select an item to see it on the right. If a category or a cost is wrong, press **Correct** (see below). **Remove** takes an item you do not want in the session off the list.
 4. **Press Start the session.** The categories and costs go to the raid, also written in `/raid` ([see below](#announcements-in-raid)). With the guild's usual settings (automatic advance) the first roll opens by itself; if not, press **Open the roll** on the item you want.
 5. **The roll.** Every raider with the addon gets a popup, answers with one of three buttons, *Pass*, *Roll Main-spec* or *Roll Off-spec* (a roll button answers and rolls in one click): see [[Rolling for Loot|Rolling-for-Loot]]. The right side of your window fills as the answers and the rolls arrive: for each candidate the credits, the answer, the roll and a note. A thin bar and a clock count down the round. The round closes by itself on its timer or when everybody has answered and rolled; you can close it earlier with **Close the round**. If nobody asked for the item in main-spec, the off-spec round opens by itself; if two players are tied on credits and roll, a reroll opens among them.
+
+   **Somebody you add to the roster during the session** can roll from then on, also in the round that is open. If they had rolled before, they press the button again: the old roll does not count. Nobody is taken out of an item whose roll is open.
 6. **The proposal.** When the round closes the addon writes **who, how much and why**, for example *Proposal: Bryn, 1 credit. Same credits as the others, highest roll.* The proposed player is marked in the list. Under the sentence, in amber, are the things to look at (rolls set aside, a cost the council has to fix, a tie the rules cannot break, a proposal after a rejection, and the [council flags](#council-flags)).
 7. **You decide:**
-   - **Confirm and assign** writes the award in the ledger with the addon's reason and charges the credits. Nothing else to type.
+   - **Confirm and assign** writes the award in the ledger with the addon's reason and charges the credits. Nothing else to type. When an alt won, the window says which main pays; the item still goes to the alt.
    - **Reject** charges nobody and puts the item back (see below).
    - **Modify** changes the winner or the cost, and needs a reason (see below).
 8. **The next item.** With automatic advance the next roll opens by itself after each award, so a boss with five items is five confirmations. There is only ever **one item in progress**: the next roll opens after the previous award, so its winner's credits are already charged. For that reason there is no *Confirm all* button: there is never a second proposal waiting.
@@ -84,11 +87,11 @@ Everything the addon writes in `/raid` is written in the **guild language** the 
 | Column | Meaning |
 |---|---|
 | **Candidate** | The name, in the class colour. |
-| **Credits** | The player's credits when this item's roll opened (frozen for the item, so the result is the one the raid rolled against). |
+| **Credits** | The player's credits when this item's roll opened, those of the main for an alt; the player's popup shows the same number (frozen for the item, so the result is the one the raid rolled against). |
 | **Response** | Main-spec, Off-spec or Pass; a dot when nothing yet. Players no longer add a label or a note: the addon says how much of an upgrade the item is (the next column). A label or a note sent by an older addon is ignored. |
 | **Upgrade** | The badge the player's own addon computed for the spec of their answer, against the gear they wore during the boss fight: *Major upgrade · ilvl +26* (green or empty slot), *Medium upgrade · ilvl +13* (blue, or a purple of an older season), *Minor upgrade · ilvl +6* (purple of this season), *No upgrade*, *Not comparable*, *Not usable*; a dot when their addon sent nothing (an older version, or the guild turned the badge off). **Hover the row** to see both specs' badges, the pieces they wore and the rule. It informs the council and never changes the proposal (see [[Upgrade Hints|Upgrade-Hints]]). Click the header to sort: major upgrades first. |
 | **Roll** | The first 1-100 roll of the current round (a reroll replaces it for the tied players). |
-| **Notes** | *Proposed* for the winner; *No answer yet* while the round is open; the reason a roll was set aside (a second roll, not 1-100, rolled too early, **the addon is not active**); *Upgrade ignored* or *Possible waste* when a [council flag](#council-flags) names the player. |
+| **Notes** | *Proposed* for the winner; *No answer yet* while the round is open; the reason a roll was set aside (a second roll, not 1-100, rolled too early, **the addon is not active**, **not in the roster**); *Upgrade ignored* or *Possible waste* when a [council flag](#council-flags) names the player. |
 
 Sort by clicking a header. The list is ordered main-spec first, then fewest credits, then the highest roll. In a reroll the players who are not tied are dimmed.
 
@@ -147,7 +150,7 @@ Without a reason nothing is written. Cancelling and correcting credits need the 
 
 Press **Modify** on a proposal. A card opens with:
 
-- **New winner**: the candidates first (with their answer and credits), then the rest of the raid, then **To the guild bank** and **To be disenchanted**. A new winner pays the cost of their own answer, or the full cost if they did not answer.
+- **New winner**: the candidates first (with their answer and credits), then the rest of the raid that is in the roster (for the others nobody would pay), then **To the guild bank** and **To be disenchanted**. A new winner pays the cost of their own answer, or the full cost if they did not answer.
 - **Cost in credits**: change it if the winner should pay something else.
 - **Reason (required)**: one of the list, never free text:
 

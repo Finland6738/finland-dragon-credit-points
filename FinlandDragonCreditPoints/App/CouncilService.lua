@@ -204,16 +204,17 @@ end
 function CS.AuditLine(entry)
 	local R = ns.Reasons
 	local why = entry.reason and R.Text("CORRECTION", entry.reason) or ""
+	local who = entry.char or entry.member   -- the character that won (M11-2)
 	local text
 	if entry.kind == "MODIFY" then
-		text = L()["COUNCIL_AUDIT_MODIFY"]:format(itemText(entry.item), short(entry.member), short(entry.ruleWinner), why)
+		text = L()["COUNCIL_AUDIT_MODIFY"]:format(itemText(entry.item), short(who), short(entry.ruleWinner), why)
 	elseif entry.kind == "CORRECT" then
 		text = L()["COUNCIL_AUDIT_CORRECT"]:format(itemText(entry.item), why)
 	elseif entry.kind == "VOTE" then
-		text = L()["COUNCIL_AUDIT_VOTE"]:format(itemText(entry.item), short(entry.member))
+		text = L()["COUNCIL_AUDIT_VOTE"]:format(itemText(entry.item), short(who))
 	elseif entry.kind == "VOID" then
 		text = L()["COUNCIL_AUDIT_VOID"]:format(entry.item and itemText(entry.item) or R.Text("EVENT", entry.refType or "?"),
-			short(entry.member), why)
+			short(who), why)
 	else
 		text = L()["COUNCIL_AUDIT_ADJUST"]:format(short(entry.member), num(entry.delta), why)
 	end
@@ -241,7 +242,7 @@ function CS.Command(input)
 		say(L()["COUNCIL_AWARDS_HEADER"])
 		for i = 1, math.min(#list, CS.AWARD_LINES) do
 			local a = list[i]
-			say(L()["COUNCIL_AWARD_LINE"]:format(i, itemText(a.item), short(a.member), num(a.cost)))
+			say(L()["COUNCIL_AWARD_LINE"]:format(i, itemText(a.item), short(a.char or a.member), num(a.cost)))
 		end
 		return
 	end
@@ -256,7 +257,7 @@ function CS.Command(input)
 			if code == "REASON_REQUIRED" then say(L()["COUNCIL_VOID_REASONS"]:format(reasonList(ns.Council.VOID_ORDER))) end
 			return say(L()["COUNCIL_REFUSED"]:format(errorText(code)))
 		end
-		return say(L()["COUNCIL_VOIDED"]:format(itemText(a.item), short(a.member)))
+		return say(L()["COUNCIL_VOIDED"]:format(itemText(a.item), short(a.char or a.member)))
 	end
 	if sub == "adjust" then
 		local who, delta, reason = args:match("^(%S+)%s+(%S+)%s*(%S*)$")

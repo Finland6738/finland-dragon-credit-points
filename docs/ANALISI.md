@@ -252,6 +252,26 @@ I tre esempi sono in `Tests/test_priority.lua`: anello (Aurel, Bryn, Corin a 0 c
 con 76), spallina (crediti 0, 2, 3; roll 34, 90, 99: vince Aurel con 34), mantello (tutti a 1 credito; Bryn e Corin
 88, Aurel 40: reroll solo fra Bryn e Corin, il roll di Aurel nel reroll è scartato, vince Corin).
 
+**Di chi sono i crediti, e chi può rollare (M11-2, [ADR 0017](adr/0017-an-award-names-who-pays-and-who-won.md)).** La metrica di un personaggio è quella del suo **main**: i
+crediti e, per "crediti per serata", le serate ufficiali giocate dal main. **Chi è fuori dal roster non può rollare**
+(proprietario, 02/01/2027: §13): è nel roster un main del pool della season aperta, o un alt collegato a uno di loro. Un
+membro senza dichiarazione rolla; uno messo inattivo no.
+
+- Decide il client del master looter, perché quello di un raider può non avere il roster: rifiuta la risposta
+  (`NOT_IN_ROSTER`, `INACTIVE`) e tiene il roll con quel codice, che non conta mai. Il giocatore legge il motivo nel popup,
+  con i pulsanti spenti (`SWHO`, §8.4); un client 1.0.5 ignora il messaggio, quindi lì lo sa solo il master looter.
+- Prima dell'avvio il master looter vede i nomi di chi è fuori e come aggiungerli. Se nel raid nessuno può rollare
+  (`ROSTER_EMPTY`, `NOBODY_IN_ROSTER`) la sessione non parte.
+- Chi può rollare si congela all'apertura del roll, con crediti e serate. Poi si può solo **entrare**: a ogni passo la sessione
+  rilegge il roster e ammette chi è stato aggiunto, collegato o riattivato, anche da un altro officer (arriva con la
+  sincronizzazione). Chi entra può rollare nel round già aperto che raccoglie le risposte, o nel free roll; il roll fatto
+  prima non conta. Nessuno esce da un pezzo in corso.
+- L'assegnazione addebita il main (`member`) e tiene il personaggio che ha vinto in `char`. Consegna, scambio, annuncio,
+  controlli sull'equipaggiamento e nomi mostrati seguono il personaggio; crediti e penalità il main.
+- In **Modifica** e nel voto del council chi è fuori dal roster non si può scegliere: nessuno pagherebbe.
+
+Provato offline con i controller e con il raid simulato. Non verificato in gioco.
+
 **Come è fatto (M2-7).** Il manuale (`docs/wiki/Loot-Rules.md` e `Loot-Rules-it.md`) riscrive §3 e i tre esempi per i giocatori, con i numeri di `Tests/test_priority.lua`. `Domain/Reasons.lua` associa a ogni codice neutro che il dominio emette (motivi, segnalazioni, roll scartati, origine del costo, regola del nuovo arrivato, motivi del ML, rifiuti, risposte, tipi di proposta, stati, tipi di evento, preset) la chiave `RC_<GRUPPO>_<CODICE>` di una frase nelle traduzioni; un codice vale solo nel suo gruppo (`NOT_PRESENT` è un roll scartato in uno e un'azione rifiutata in un altro). `Reasons.Text(gruppo, codice)` dà la frase nella lingua attiva, o il codice stesso se l'addon non lo conosce. La tabella della pagina del manuale è generata dalle stesse frasi.
 
 ### 3.5 Nuovi arrivati a season iniziata
@@ -999,6 +1019,9 @@ ha l'addon attivo, per esempio:
 
 **Come è fatto (M3-6).** `Domain/Notice.lua` (testo e divisione), `App/AddonNotice.lua` (invio e protezioni), `UI/AddonPanel.lua` (pannello **Roster › Addon** e chip del riepilogo nella barra del titolo). Il testo sta nella sezione `notice` delle regole (`text`, `outdatedText`, `link`, `whisper`, `minutes`; testo vuoto = quello di default nella lingua di chi preme; solo il GM la cambia, `CONFIG_CHANGED` nell'audit). Ogni riga inizia con `[FDCP] ` e ha al massimo 255 byte; i nomi sono senza reame e non vengono mai tagliati a metà. Il pulsante rifiuta con un codice se non si è in raid, senza permesso, durante un boss (`ENCOUNTER`: l'invio non aspetta, si riclicca dopo), con la chat bloccata, senza nessuno da nominare o prima che passino `minutes` minuti dall'ultimo avviso (un'attesa sola per serata, azzerata all'apertura di una serata). Il registro degli avvisi è nei dati del personaggio (ultimi 30) e sul bus (`ADDON_NOTICE_SENT`), non nel registro eventi della gilda: non cambia i crediti. Il riepilogo nella barra della sessione del ML arriva con M4 (la barra non esiste ancora); la finestra per modificare i testi con la scheda Impostazioni (M5).
 
+**L'addon non basta: serve anche il roster (M11-2).** Chi non è nel roster della season, o vi è inattivo, è escluso dal roll
+come chi non ha l'addon, ma con un motivo suo e con il modo di rimediare anche a round aperto (§3.4).
+
 **Se qualcuno resta senza addon durante una sessione, è escluso dal roll** (`session.allowNoAddon` = no nel
 preset; il GM può riattivare il roll a mano con `ms`/`os` in chat per altre gilde). In pratica:
 
@@ -1628,6 +1651,11 @@ orologio (`Compat.Now`, secondi dall'avvio del client) serve solo ai timer. Un'o
 un merge (sincronizzazione, ripristino) accetta invece ciò che hanno scritto gli altri. Un test legge i sorgenti e fallisce
 se un altro file di `App/` o `UI/` costruisce un cancello, scrive nel registro o firma un evento. Non verificato in gioco.
 
+**Un solo oggetto con ciò che la sessione sa (M11-2, [ADR 0017](adr/0017-an-award-names-who-pays-and-who-won.md)).** `App/SessionContext.lua` prende il posto di `SC:Env()`: il
+registro, il cancello e l'ora dello scrittore, il council, i pezzi leggendari e il roster, cioè per ogni personaggio il main
+che paga, i suoi crediti, le sue serate e se è inattivo. `SessionFSM` riceve questi dati e non li cerca; il roster si
+ricalcola solo quando il registro cresce.
+
 ### 8.2 Struttura del repository proposta
 
 ```
@@ -1736,6 +1764,8 @@ tools/ check_docs.py, build/release
   | `SSYNCQ` | `WHISPER` (o `RAID`) | `s?` | "mandami la sessione": dopo un buco nella sequenza, al ML |
   | `SRINT` | `RAID` | `i`, `r`, `n` | l'intento di roll (M7-2d, protocollo 6): il mittente ha cliccato "Rolla" per il round `r` del pezzo `i` e il roll del gioco segue; `n` = nonce del clic. Nessun valore di roll |
   | `SSTATE` | `WHISPER` | `q`, `ml`, `e?`, `rt?`, `ib?`, `bo?`, `it` (+ `st`, `w`, `pc`, `tg`), `a?`, `rd?`, `pr?`, `pz?`, `en?`, `my?` | tutta la vista per un membro: il pezzo attivo, il suo round e la proposta, pausa, fine, la sua risposta (`my` = `{ rs }`; da M7-5c niente più etichetta e nota) |
+
+  | `SWHO` | `RAID` (o `WHISPER`) | `i`, `r`, `no?`, `ia?`, `cr?`, `ni?` | chi può rollare per il pezzo `i` (M11-2, protocollo 8): `no` = i nomi fuori dal roster, `ia` = gli inattivi, `cr` = i crediti congelati di chi può, `ni` = le serate, solo con la metrica "crediti per serata". Parte dopo lo `SROLL` del primo round e del free roll, di nuovo quando qualcuno entra nel roster; in sussurro a chi risponde senza poterlo fare e dopo uno `SSTATE`. Senza `q`: un client più vecchio lo scarta senza vedere un buco |
 
   Regole: **ogni risposta è del mittente** (il ML prende il giocatore dal mittente che dà il client, mai da un campo; una
   risposta che nomina un altro giocatore, `p`, è rifiutata come falsificata e contata); **nessun messaggio porta un
@@ -2129,3 +2159,11 @@ l'indice è [`ROADMAP.md`](../ROADMAP.md).
     **default reversibile (02/01/2027, M11-1)**: gli eventi salvati restano come sono, solo i nuovi ingressi seguono le
     regole. Anche qui su WoW Forever non ce ne sono. Restano possibili dopo una correzione per membro
     (`CREDITS_ADJUSTED`) o un elenco che il GM rivede.
+13. **Un giocatore fuori dal roster può rollare?** ([issue #95](https://github.com/Finland6738/finland-dragon-credit-points/issues/95)) **Risolta** dal proprietario il 02/01/2027: **"No, non
+    può"**. Sostituisce il default proposto nella issue (sì, con un avviso al master looter). Costruito in M11-2 (§3.4).
+14. **Il roster si può cambiare durante la season?** Proprietario, 02/01/2027: **"però il roster deve poter essere modificabile
+    se si fanno cambi"**. In M11-2: chi viene aggiunto, approvato o collegato a serata o sessione aperta può rollare senza
+    rifare la sessione. La modifica vera (spec, classe, giorni e nota, uscita e rientro, alt scollegato, cambio di main) è lo
+    step [M11-2b](roadmap/M11-architecture.md) ([issue #140](https://github.com/Finland6738/finland-dragon-credit-points/issues/140)). **Aperta**: che cosa succede ai crediti quando qualcuno
+    cambia main. Proposta: i crediti passano al nuovo main e il vecchio diventa un suo alt; aspetta la risposta del
+    proprietario.

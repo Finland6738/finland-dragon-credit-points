@@ -20,6 +20,8 @@
 --   BAD_VALUE    a value outside the range
 --   NOT_PRESENT  not a member of the raid frozen on the item
 --   NO_ADDON     in the raid without the addon active ("addon not active", §4.1)
+--   NOT_IN_ROSTER, INACTIVE   the roster keeps the player out (M11-2): it does not use the player's turn, nor does a click
+--                that came with it, so a player an officer adds during the round rolls again
 --   NOT_ELIGIBLE not one of the players of a reroll
 --   DUPLICATE    a second valid roll of the same player in the same round: only the first counts
 --   NOT_FROM_BUTTON  (M7-2d, rule session.buttonRollsOnly) no click on the popup's Roll button came with it: typed by hand
@@ -139,13 +141,15 @@ function RollListener.Classify(s, roll, ts)
 	if type(ts) == "number" and type(round.closedAt) == "number" and ts > round.closedAt then return "AFTER_CLOSE" end
 	if type(item.present) == "table" and item.present[player] ~= true then return "NOT_PRESENT" end
 	if requireAddon and type(item.addon) == "table" and item.addon[player] ~= true then return "NO_ADDON" end
+	local barred = ns.SessionFSM and ns.SessionFSM.Barred(item, player)
+	if barred then return barred end
 	if type(round.among) == "table" and #round.among > 0 then
 		local listed = false
 		for _, p in ipairs(round.among) do if p == player then listed = true break end end
 		if not listed then return "NOT_ELIGIBLE" end
 	end
 	for _, r in ipairs(type(round.rolls) == "table" and round.rolls or {}) do
-		if r.player == player and not r.nb and r.min == lo and r.max == hi and isValidValue(r.value, lo, hi)
+		if r.player == player and not r.nb and not r.no and r.min == lo and r.max == hi and isValidValue(r.value, lo, hi)
 			and not (type(r.ts) == "number" and type(round.openedAt) == "number" and r.ts < round.openedAt) then
 			return "DUPLICATE"
 		end
@@ -333,6 +337,8 @@ function RollListener:OnIntent(intent)
 	local player = intent.player
 	local ts = type(intent.ts) == "number" and intent.ts or C().Now()
 	markLock(self, locked())
+	local _, item = openRound(s)
+	if item and ns.SessionFSM and ns.SessionFSM.Barred(item, player) then return false end   -- their roll cannot count (M11-2)
 	local prev = self.intents[player]
 	if type(prev) == "table" and prev.sid == s.id and prev.i == intent.i and prev.r == intent.r then
 		if prev.n ~= intent.n then

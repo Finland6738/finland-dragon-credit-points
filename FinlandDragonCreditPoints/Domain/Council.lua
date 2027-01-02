@@ -166,7 +166,9 @@ end
 --                                                                                       kept the rule's winner)
 --   { kind = "VOID", id, author, ts, season, ref, refType, member, item, reason }
 --   { kind = "ADJUST", id, author, ts, season, member, delta, reason, voided }
--- `id` is the event the entry comes from (an award's corrections share its id); `voided` = a void cancels it.
+-- `id` is the event the entry comes from (an award's corrections share its id); `voided` = a void cancels it. `member` is who
+-- paid; MODIFY, VOTE and VOID also have `char`, the alt of theirs the award went to (M11-2), when there is one. `ruleWinner`
+-- is the character the rules had first.
 function Council.Audit(L, season)
 	local Lg = Ledger()
 	local out = {}
@@ -190,12 +192,12 @@ function Council.Audit(L, season)
 					local entry = base(e, "MODIFY")
 					entry.member, entry.item, entry.cost, entry.reason = p.member, p.item, p.cost, p.mlReason
 					entry.ruleWinner, entry.ruleCost, entry.flags, entry.votes = p.ruleWinner, p.ruleCost, copy(p.flags), votes
-					entry.target = p.target
+					entry.char, entry.target = p.char, p.target
 					entry.voided = Lg.IsVoided(L, e.id) or nil
 					out[#out + 1] = entry
 				elseif votes then
 					local entry = base(e, "VOTE")
-					entry.member, entry.item, entry.votes = p.member, p.item, votes
+					entry.member, entry.char, entry.item, entry.votes = p.member, p.char, p.item, votes
 					entry.voided = Lg.IsVoided(L, e.id) or nil
 					out[#out + 1] = entry
 				end
@@ -204,6 +206,8 @@ function Council.Audit(L, season)
 				local ref = Lg.Get(L, p.ref)
 				entry.ref, entry.refType, entry.reason = p.ref, ref and ref.type or nil, p.reason
 				entry.member, entry.item = p.member, p.item
+				local rp = ref and Lg.Readable(ref) and Lg.Payload(ref)
+				entry.char = rp and rp.char or nil
 				out[#out + 1] = entry
 			else
 				local entry = base(e, "ADJUST")
@@ -216,14 +220,14 @@ function Council.Audit(L, season)
 	return out
 end
 
--- The awards of a season that a void may still cancel, newest first: { { id, member, item, cost, ts, target } }.
+-- The awards of a season that a void may still cancel, newest first: { { id, member, char?, item, cost, ts, target } }.
 function Council.Voidable(L, season)
 	local Lg = Ledger()
 	local out = {}
 	for _, e in ipairs(Lg.Sorted(L, function(e) return e.season == season and e.type == "ITEM_AWARDED" end)) do
 		local p = Lg.Readable(e) and Lg.Payload(e)
 		if p and not Lg.IsVoided(L, e.id) then
-			table.insert(out, 1, { id = e.id, member = p.member, item = p.item, cost = p.cost, ts = e.ts, target = p.target })
+			table.insert(out, 1, { id = e.id, member = p.member, char = p.char, item = p.item, cost = p.cost, ts = e.ts, target = p.target })
 		end
 	end
 	return out

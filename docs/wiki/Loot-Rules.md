@@ -9,6 +9,7 @@ The addon does the arithmetic, the master looter decides. These are the guild's 
 - Credits are **never stored**: they are computed from the ledger, the list of everything that happened (awards, corrections, new members). A correction is a new entry, never an erasure.
 - A season starts everyone at **0 credits**. A season is a pack of raids (10, 20 and 40 players share one credit table, Normal and Veteran too).
 - **Only mains** earn and spend credits. An alt is linked to its main and uses the main's credits.
+- **Only who is in the roster can roll** (see [The pool, declarations and alts](#the-pool-declarations-and-alts)): a main of the open season, or an alt linked to one. Nobody would pay for anybody else.
 - Fewer credits means a better position: **the player with the fewest credits wins**, and the roll only breaks ties.
 - The roster is **dynamic**: a player can join in the middle of a season. A newly arrived member starts with **the credits of the player who has the fewest** (among the members who played at least one night), so they do not jump the queue and do not start behind the last in line either. The number is written down once and stays stable.
 - **Missing an official night costs +1 credit** (see [Absences](#absences) below).
@@ -40,6 +41,8 @@ Items below the group's loot threshold (green, normally) are not tracked and do 
 - Only a `/roll` of **1-100**, **the first one of the round**, made by a character in the raid **with the addon active**, counts. Anything else is set aside and shown to the master looter with its reason.
 - The roll must come from the **Roll button of the popup** (rule *Rolls count only from the popup's Roll button*, on by default): a `/roll` typed by hand is set aside as `NOT_FROM_BUTTON` and does not use up the player's turn. The button tells the master looter's addon about the click just before the game's roll; the roll itself is still the game's. A player whose addon is older than this rule rolls as before until they update.
 - Whoever does not have the addon cannot answer or win (the master looter is told before the first roll).
+- Whoever is **not in the roster**, or is **inactive** in it, cannot answer, roll or win. The popup tells them why, and the master looter sees their names before the start.
+- With the rule *fewest credits per night* the credits are divided by the **official nights the main has played** (none counts as one). Aurel with 3 credits in 6 nights (0.5) comes before Bryn with 2 credits in 2 nights (1).
 
 ## Ties and rerolls
 
@@ -122,7 +125,9 @@ Each season the guild has **one rotating roster**: the pool of mains. Every main
 
 The declaration is **locked for the season**. If something is wrong, an officer corrects it, and the correction is written in the ledger with who did it and when. A member can be **active**, **in trial** (shown as Trial on the site) or **inactive** (keeps the credits, is not counted and is not exported).
 
-**Alts.** An alt is linked to a main and **never has credits of its own**: what it wins is charged to its main. You ask for the link from the addon and an officer approves it, so nobody can attach a character to someone else. The same goes for joining the pool: you send your declaration and an officer approves it. **Two factions:** a player who plays both has **two mains, one per faction**, linked as the same player, each with their own credits.
+**Alts.** An alt is linked to a main and **never has credits of its own**: it rolls with the credits of its main, and what it wins is charged to its main. The item, the trade and the line in `/raid` go to the character that won; the history names it. You ask for the link from the addon and an officer approves it, so nobody can attach a character to someone else. The same goes for joining the pool: you send your declaration and an officer approves it. **Two factions:** a player who plays both has **two mains, one per faction**, linked as the same player, each with their own credits.
+
+**Who may roll.** A member without a declaration is in the roster and rolls; so does a member in trial. An **inactive** member does not, and an alt that is **not linked** is outside the roster. An officer may add somebody while a session is open: they can roll at once in the round that is open, and a roll they made before being added does not count. Nobody is taken out of an item whose roll is open.
 
 An officer can fill in a declaration from the **guild note** (for example "Fury / Arms"): the addon only suggests the specs it recognises and the officer confirms.
 
@@ -229,6 +234,8 @@ The engine never writes sentences: it records short codes, and the addon turns t
 | `NOT_ELIGIBLE` | Not part of this round. |
 | `DUPLICATE` | A second roll in the same round: only the first counts. |
 | `NOT_FROM_BUTTON` | Typed by hand: only the Roll button of the popup counts. |
+| `NOT_IN_ROSTER` | Not in the roster: they cannot roll. |
+| `INACTIVE` | Inactive in the roster: they do not roll. |
 | `TIER_EMPTY` | Nobody in that tier could roll: these rolls were set aside. |
 
 ### Where a cost or a category comes from
@@ -343,6 +350,10 @@ The addon reads ranks from the guild roster, by their position, never by their n
 | `WRONG_PLAYER` | The item went to another player. |
 | `NOT_PRESENT` | Not in the raid. |
 | `NO_ADDON` | The addon is not active: they cannot roll. |
+| `NOT_IN_ROSTER` | This player is not in the roster: they cannot roll nor receive the item, because nobody would pay for it. Roster › Pool: "Add a player" or "Add the raid group". |
+| `INACTIVE` | This player is inactive in the roster: they do not roll. An officer can make them active again in Roster › Pool. |
+| `ROSTER_EMPTY` | The roster is empty, so nobody could roll. Open Roster › Pool and use "Add the raid group" or "Add a player", then start the session. |
+| `NOBODY_IN_ROSTER` | Nobody in this raid can roll: they are not in the roster, or are inactive in it. Open Roster › Pool and use "Add the raid group" or "Add a player", then start the session. |
 | `NOT_TRACKED` | Below the loot threshold: not part of the session. |
 | `UNKNOWN_TYPE` | Unknown kind of event: it comes from a newer version of the addon. |
 | `REF_MISSING` | The event to cancel is not in the ledger. |

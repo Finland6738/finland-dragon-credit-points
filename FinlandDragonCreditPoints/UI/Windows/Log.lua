@@ -25,7 +25,7 @@ end
 -- The words of a row's recipient: the member, or where the item went, or "not given".
 -- locale-key: HISTORY_TARGET_BANK HISTORY_TARGET_DISENCHANT HISTORY_TARGET_ML HISTORY_TARGET_NONE
 function LogWindow.Recipient(row)
-	if row.target == "member" then return short(row.member) end
+	if row.target == "member" then return short(row.char or row.member) end   -- the character that won (M11-2)
 	return L["HISTORY_TARGET_" .. tostring(row.target):upper()]
 end
 
@@ -47,7 +47,8 @@ function LogWindow.Filter(rows, state, search)
 	local out = {}
 	for _, r in ipairs(f) do
 		local name = (ns.MemberWindow.ItemLine(r.item))
-		local hay = (tostring(name) .. " " .. tostring(r.item) .. " " .. short(r.member) .. " " .. bossText(r)):lower()
+		local hay = (tostring(name) .. " " .. tostring(r.item) .. " " .. short(r.member) .. " " .. (r.char and short(r.char) or "")
+			.. " " .. bossText(r)):lower()
 		if hay:find(q, 1, true) then out[#out + 1] = r end
 	end
 	return out
@@ -65,7 +66,7 @@ local function columns()
 				fs:SetText(d.voided and (name .. " " .. L["ITEM_DROP_VOIDED"]) or name)
 				if d.voided then Theme.Text(fs, "text-3") else Theme.TextRGB(fs, color[1], color[2], color[3]) end
 			end },
-		{ id = "to", title = L["HISTORY_COL_TO"], flex = 1, member = function(d) return d.target == "member" and d.member or nil end,
+		{ id = "to", title = L["HISTORY_COL_TO"], flex = 1, member = function(d) return d.target == "member" and (d.char or d.member) or nil end,
 			text = LogWindow.Recipient },
 		{ id = "response", title = L["HISTORY_COL_RESPONSE"], width = 110, text = LogWindow.Response },
 		{ id = "cost", title = L["HISTORY_COL_COST"], width = 64, align = "RIGHT", mono = true,

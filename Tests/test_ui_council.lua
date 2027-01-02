@@ -455,8 +455,8 @@ local function sessionBench(mode)
 	r.session.autoAdvance = false
 	r.session.buttonRollsOnly = false   -- typed rolls (M7-2d: test_button_rolls.lua)
 	assert(FDCP.Rules.Change(b.L, { author = ME, ts = 5, rules = r, confirmed = true }))
-	SC().Env = function(self)   -- the permission gate is tested in test_permissions.lua; the council is the whole raid here
-		return { ledger = self:Ledger(), isCouncil = function() return true end }
+	FDCP.SessionContext.Env = function(L)   -- the permission gate is tested in test_permissions.lua; the council is the whole raid here
+		return { ledger = L, isCouncil = function() return true end }
 	end
 	Mock.loot.Set{ method = "master", masterLooter = true, threshold = 3, slots = {
 		{ link = link(19003), name = "Ring of the Keeper", quality = 4, sources = { BOSS_GUID, 1 } } } }
@@ -625,6 +625,10 @@ local function raidToProposal()
 	local Ledger = assert(a.NightController:Ledger())
 	assert(a.Season.Open(Ledger, { author = full("Aurel"), ts = a.Compat.ServerTime(), season = "S1",
 		instances = { { id = 409, size = 40 } } }, nil, a.PermissionService:Gate()))
+	for _, n in ipairs({ "Aurel", "Bryn", "Corin", "Dara", "Elin" }) do   -- everybody is in the roster (M11-2)
+		assert(a.Members.Join(Ledger, { author = full("Aurel"), ts = a.Compat.ServerTime(), season = "S1", member = full(n) }, nil,
+			a.PermissionService:Gate()))
+	end
 	local r = a.Rules.Current(Ledger)
 	r.session.awardMode = "council"
 	r.session.autoAdvance = false

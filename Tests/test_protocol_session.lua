@@ -63,14 +63,39 @@ describe("session messages on one client", function()
 		receive("SOPEN", fields, sender)
 	end
 
-	it("speaks protocol 7 (and still understands 2): the presence check plus the session messages", function()
-		eq(P().VERSION, 7)
+	it("speaks protocol 8 (and still understands 2): the presence check plus the session messages", function()
+		eq(P().VERSION, 8)
 		eq(P().MIN, 2)
 		for _, t in ipairs(S().TYPES) do truthy(Codec().SCHEMA[t], t .. " is registered") end
-		eq(#S().TYPES, 12)   -- SRINT, the roll intent of M7-2d, carries no roll value
+		eq(#S().TYPES, 13)   -- SRINT, the roll intent of M7-2d, carries no roll value; SWHO (M11-2) says who may roll
 		for _, t in ipairs(S().TYPES) do
 			falsy(t:find("ROLL") and t ~= "SROLL", "no message carries a roll")
 		end
+	end)
+
+	it("SWHO (M11-2): only from the master looter, for the session in view, outside the sequence, and damaged ones are refused", function()
+		open("Bryn")
+		receive("SROLL", { s = "S1-1", q = 2, i = 1, r = 1, k = "ROLL", g = "TIER", tr = 1, cl = true }, "Bryn")
+		local who = { s = "S1-1", i = 1, r = 1, no = { "Edda" }, ia = { "Corin" }, cr = { Aurel = 3, Dara = 1 }, ni = { Aurel = 3, Dara = 0 } }
+		receive("SWHO", who, "Edda")
+		isNil(S():Who(1), "not from the master looter")
+		receive("SWHO", who, "Bryn")
+		local w = assert(S():Who(1))
+		eq(S():Barred(1, full("Edda")), "NOT_IN_ROSTER"); eq(S():Barred(1, full("Corin")), "INACTIVE"); isNil(S():Barred(1, full("Dara")))
+		eq(w.cr[full("Aurel")], 3)
+		eq(FDCP.PopupBoard.StandingFrom(w, full("Dara")).position, 1, "1 credit in no night against 3 in 3: the same")
+		eq(S().view.q, 2); eq(S().stats.gaps, 0, "no sequence number")
+		receive("SWHO", { s = "S1-1", i = 1, r = 2, no = { 5 } }, "Bryn")
+		receive("SWHO", { s = "S1-1", i = 9, r = 2 }, "Bryn")
+		receive("SWHO", { s = "S1-7", i = 1, r = 2 }, "Bryn")
+		eq(S():Who(1).r, 1)
+		receive("SWHO", { s = "S1-1", i = 1, r = 2, cr = { Aurel = "x", Dara = 2 } }, "Bryn")
+		isNil(S():Who(1).cr[full("Aurel")]); eq(S():Who(1).cr[full("Dara")], 2)
+		-- what the master looter refused is not an answer of the round
+		receive("SRESP", { s = "S1-1", i = 1, r = 1, rs = "MS" }, "Corin")
+		truthy(S().view.responses[1][full("Corin")])
+		receive("SWHO", { s = "S1-1", i = 1, r = 2, no = { "Corin" } }, "Bryn")
+		isNil(S().view.responses[1][full("Corin")])
 	end)
 
 	it("time travels in server time, never in the local clock", function()
@@ -374,7 +399,7 @@ describe("session messages on one client", function()
 	end)
 
 	it("the protocol version says the three-button popup", function()
-		eq(FDCP.Protocol.VERSION, 7)
+		eq(FDCP.Protocol.VERSION, 8)
 		eq(FDCP.Protocol.MIN, 2, "older clients are still understood")
 	end)
 end)

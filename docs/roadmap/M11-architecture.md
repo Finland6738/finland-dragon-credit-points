@@ -4,7 +4,7 @@
 
 **Exit criterion:** the test of the layers passes with an empty list of exceptions, and the first part is in a release.
 
-**Where it stands (2027-01-01).** Written at the owner's request. **M11-1 is done offline (2027-01-02, [ADR 0016](../adr/0016-one-door-to-write-the-ledger.md)); the other steps wait for the owner's go.** Until then a session skips them.
+**Where it stands (2027-01-01).** Written at the owner's request. **M11-1 and M11-2 are done offline (2027-01-02, [ADR 0016](../adr/0016-one-door-to-write-the-ledger.md) and [ADR 0017](../adr/0017-an-award-names-who-pays-and-who-won.md)); the other steps wait for the owner's go.** Until then a session skips them.
 
 ## What is there today
 
@@ -38,7 +38,7 @@ Only where it removes something of the table above. A pattern with no defect beh
 
 Accepted by the owner on 2027-01-01. It changes one thing of [M9](M9-azeroth-lib.md#the-order) and [M10](M10-the-kit.md#m9-and-m10-which-comes-first): a release of corrections comes out before the new look.
 
-1. **Part one, before the kit:** M11-1, M11-2, M11-3, then the release of corrections (M11-4).
+1. **Part one, before the kit:** M11-1, M11-2, M11-2b, M11-3, then the release of corrections (M11-4).
 2. M10-2 to M10-9, at the turn of FDCP.
 3. M9-2 to M9-4.
 4. **Part two, after the kit:** M11-5 to M11-8. Not before, because M10 makes the windows and the test runner again, and M9-2 touches `Compat`.
@@ -73,15 +73,34 @@ Accepted by the owner on 2027-01-01. It changes one thing of [M9](M9-azeroth-lib
 ### M11-2 — What the session knows *(owner)*
 - Branch: `step/m11-2-session-context`
 - Depends on: M11-1, the owner's answer on players outside the pool
-- Analysis: §3.4, §8.1
-- Scope: `App/SessionContext.lua` takes the place of `SC:Env()`: credits and nights of each character, read from its main; rules, season, open night, gate and both clocks. The award charges the main and keeps the character that won in a field of its own. The master looter sees who is outside the pool. Issues [#95](https://github.com/Finland6738/finland-dragon-credit-points/issues/95) and [#109](https://github.com/Finland6738/finland-dragon-credit-points/issues/109).
+- Analysis: §3.4, §4.1, §8.1
+- Scope: `App/SessionContext.lua` takes the place of `SC:Env()`: credits and nights of each character, read from its main; rules, season, open night, gate and both clocks. The award charges the main and keeps the character that won in a field of its own. Who is outside the roster cannot roll (the owner's answer), and the master looter sees their names before the start. Issues [#95](https://github.com/Finland6738/finland-dragon-credit-points/issues/95) and [#109](https://github.com/Finland6738/finland-dragon-credit-points/issues/109).
 - Done when:
-  - [ ] A linked alt is ranked with the credits of its main, and the main pays.
-  - [ ] "Credits per night" ranks by credits divided by the nights played.
-  - [ ] The popup of the player and the window of the master looter show the same credits.
-- Tests: `Tests/test_session_controller.lua`, `Tests/test_session_fsm.lua`, `Tests/test_sim_boss.lua`.
-- Docs: analysis §3.4, wiki **Loot Rules** and **Master Looter Guide**, CHANGELOG.
-- Real client: a raid with an alt.
+  - [x] A linked alt is ranked with the credits of its main, and the main pays.
+  - [x] "Credits per night" ranks by credits divided by the nights played.
+  - [x] The popup of the player and the window of the master looter show the same credits.
+  - [x] A player outside the roster cannot roll, and both sides read why; added during the session, they can.
+  - [ ] A raid with an alt and a player outside the roster. *(in game)*
+- Tests: `Tests/test_session_context.lua` (new), `Tests/test_session_controller.lua`, `Tests/test_session_fsm.lua`, `Tests/test_sim_boss.lua`.
+- Docs: [ADR 0017](../adr/0017-an-award-names-who-pays-and-who-won.md), analysis §3.4, §4.1, §8.1 and §13, wiki **Loot Rules**, **Master Looter Guide**, **Rolling for Loot** and **Roster and Nights**, CHANGELOG.
+- Real client: a raid with a linked alt that wins (the main pays, the alt receives the item); a player outside the roster, who reads why in the popup; then an officer who is not the master looter adds them with the round open, and they roll.
+- Suggested model/effort: `opus` / high
+
+### M11-2b — Change the roster *(owner)*
+- Branch: `step/m11-2b-change-roster`
+- Depends on: M11-2; for the change of main, the owner's answer on the credits
+- Analysis: §3.4, §6, §8.3, §13
+- Scope: the owner's words: "the roster must be editable when there are changes". An officer, from the **Roster** window and also with a night open, corrects a member's class, specs, days and note; takes a member out of the roster and back; unlinks an alt linked by mistake, with a new event that only officers may write. The same for the change of main. What happens to the credits then **waits for the owner's answer**; the proposal is that the credits move to the new main and the old main becomes its alt. An item whose roll is open keeps the mains it was opened with ([ADR 0017](../adr/0017-an-award-names-who-pays-and-who-won.md)). Issue [#140](https://github.com/Finland6738/finland-dragon-credit-points/issues/140).
+- Done when:
+  - [ ] An officer corrects a member's class, specs, days and note, and the ledger says who did it.
+  - [ ] A member taken out cannot roll from the next roll; taken back, they can, with the credits they had.
+  - [ ] An alt unlinked by an officer no longer uses the credits of that main; what it won stays charged as written.
+  - [ ] A client of 1.0.5 ignores the new event and keeps reading the ledger.
+  - [ ] The change of main does what the owner answered.
+  - [ ] The changes reach the master looter with a session open. *(in game)*
+- Tests: `Tests/test_members.lua`, `Tests/test_ledger_writer.lua`, `Tests/test_session_context.lua`, `Tests/test_wire_compat.lua`, `Tests/test_ui_layout.lua`.
+- Docs: an ADR (the new event, and the change of main), analysis §6, §8.3 and §13, wiki **Roster and Nights** and **Loot Rules**, CHANGELOG.
+- Real client: a correction and an unlinked alt during a night, seen by another officer.
 - Suggested model/effort: `opus` / high
 
 ### M11-3 — The bank and the disenchanter *(owner)*
@@ -99,7 +118,7 @@ Accepted by the owner on 2027-01-01. It changes one thing of [M9](M9-azeroth-lib
 
 ### M11-4 — The release of corrections *(owner)*
 - Branch: `step/m11-4-corrections-release`
-- Depends on: M11-1, M11-2, M11-3
+- Depends on: M11-1, M11-2, M11-2b, M11-3
 - Scope: a release of `main` with the look of today. It also carries the shared library and the names without realms, which no release has and nobody has seen in the game: so [the checklist](../checklists/azerothlib.md) comes first, with one award and one alt added to it. The suite, the install in the game folder and the release each need their own yes.
 - Done when:
   - [ ] The results of the checklist are written in it. *(in game)*
@@ -167,7 +186,8 @@ Each one has a default that can be changed later.
 
 | Question | Default proposed | Before |
 |---|---|---|
-| May a player outside the pool roll ([#95](https://github.com/Finland6738/finland-dragon-credit-points/issues/95)) | Yes, and the master looter is warned and decides | M11-2 |
+| ~~May a player outside the pool roll~~ ([#95](https://github.com/Finland6738/finland-dragon-credit-points/issues/95)) | **Answered on 2027-01-02: no.** The roster must be editable when there are changes: M11-2b | M11-2 |
+| What happens to the credits when somebody changes main ([#140](https://github.com/Finland6738/finland-dragon-credit-points/issues/140)) | They move to the new main, and the old main becomes its alt | M11-2b |
 | Where the bank character and the disenchanter are set ([#110](https://github.com/Finland6738/finland-dragon-credit-points/issues/110)) | Two fields in the guild's rules; until they are filled the two choices are off | M11-3 |
 
 ## Left out on purpose

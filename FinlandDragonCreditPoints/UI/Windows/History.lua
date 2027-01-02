@@ -144,9 +144,9 @@ local function dropColumns()
 				fs:SetText(d.voided and (name .. " " .. L["ITEM_DROP_VOIDED"]) or name)
 				if d.voided then Theme.Text(fs, "text-3") else Theme.TextRGB(fs, color[1], color[2], color[3]) end
 			end },
-		{ id = "to", title = L["HISTORY_COL_TO"], flex = 1, member = function(d) return d.target == "member" and d.member or nil end,
+		{ id = "to", title = L["HISTORY_COL_TO"], flex = 1, member = function(d) return d.target == "member" and (d.char or d.member) or nil end,
 			text = function(d)
-			return d.target == "member" and short(d.member) or L["HISTORY_TARGET_" .. d.target:upper()]
+			return d.target == "member" and short(d.char or d.member) or L["HISTORY_TARGET_" .. d.target:upper()]
 		end },
 		{ id = "cost", title = L["HISTORY_COL_COST"], width = 64, align = "RIGHT", mono = true, text = function(d) return num(d.cost) end,
 			value = function(d) return d.cost end },

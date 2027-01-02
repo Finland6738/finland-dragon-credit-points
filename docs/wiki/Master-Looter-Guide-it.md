@@ -12,6 +12,7 @@ Questa pagina è per il **master looter**: chi apre il corpo del boss e guida il
 
 - Imposta il metodo di bottino su **Master Looter** (l'addon lavora solo dal client del master looter) e la soglia sulla qualità per cui la gilda rolla.
 - Tutti nel raid devono avere l'addon attivo: solo chi ce l'ha può rispondere e rollare. Vedi [[Controllo dell'addon|Addon-Check-it]]. La scheda Loot ti avvisa, per esempio **3 membri del raid non possono rollare**, con il pulsante **Avvisa in /raid** (per chi può usare il controllo dell'addon) che scrive l'avviso per te.
+- Tutti devono essere nel **roster**: un main della season aperta, o un alt collegato a uno di loro. Chi non c'è **non può rollare**. Prima dell'avvio, e finché il round non si chiude, la pagina Sessione nomina chi nel raid è fuori dal roster o vi è inattivo. Aggiungilo in **Roster › Pool** con **Aggiungi giocatore** o **Aggiungi il raid**; il giocatore può anche chiederlo con **Entra nel roster** o **Collega come alt**. Può farlo qualunque officer: l'aggiunta ti arriva con la sincronizzazione fra officer. Con il roster vuoto la sessione non parte e la finestra dice perché.
 - Apri la serata ([[Roster e Serate|Roster-and-Nights-it]]) così uccisioni e assegnazioni appartengono a lei.
 
 ## Un boss, passo per passo
@@ -21,9 +22,11 @@ Questa pagina è per il **master looter**: chi apre il corpo del boss e guida il
 3. **Controlla la lista.** Seleziona un pezzo per vederlo a destra. Se una categoria o un costo è sbagliato, premi **Correggi** (vedi sotto). **Togli** toglie dalla lista un pezzo che non vuoi in sessione.
 4. **Premi Avvia la sessione.** Categorie e costi vanno al raid, scritti anche in `/raid` ([vedi sotto](#annunci-in-raid)). Con le impostazioni solite della gilda (avanzamento automatico) il primo roll si apre da solo; altrimenti premi **Apri il roll** sul pezzo che vuoi.
 5. **Il roll.** Ogni raider con l'addon riceve un popup, risponde con uno dei tre pulsanti, *Passo*, *Tira Main-spec* o *Tira Off-spec* (un pulsante di tiro risponde e tira con un clic): vedi [[Rollare per il loot|Rolling-for-Loot-it]]. La parte destra della tua finestra si riempie man mano che arrivano risposte e roll: per ogni candidato i crediti, la risposta, il roll e una nota. Una barra sottile e un orologio contano il tempo del round. Il round si chiude da solo al timer o quando tutti hanno risposto e rollato; puoi chiuderlo prima con **Chiudi il round**. Se nessuno ha chiesto il pezzo in main-spec, il round off-spec si apre da solo; se due giocatori sono pari per crediti e roll, si apre un reroll fra loro.
+
+   **Chi aggiungi al roster durante la sessione** può rollare da quel momento, anche nel round aperto. Se aveva già rollato, preme di nuovo il pulsante: il vecchio roll non conta. Nessuno viene tolto da un pezzo con il roll aperto.
 6. **La proposta.** Quando il round si chiude l'addon scrive **a chi, quanto e perché**, per esempio *Proposta: Bryn, 1 credito. Stessi crediti degli altri, roll più alto.* Il giocatore proposto è segnato nella lista. Sotto la frase, in ambra, ciò che va guardato (roll scartati, un costo che deve fissare il council, una parità che le regole non sciolgono, una proposta dopo un rifiuto, e le [segnalazioni del council](#segnalazioni-del-council)).
 7. **Decidi tu:**
-   - **Conferma e assegna** scrive l'assegnazione nel registro con il motivo dell'addon e addebita i crediti. Non c'è altro da scrivere.
+   - **Conferma e assegna** scrive l'assegnazione nel registro con il motivo dell'addon e addebita i crediti. Non c'è altro da scrivere. Se ha vinto un alt, la finestra dice quale main paga; il pezzo va comunque all'alt.
    - **Rifiuta** non addebita nulla e rimette il pezzo in gioco (vedi sotto).
    - **Modifica** cambia il vincitore o il costo e vuole un motivo (vedi sotto).
 8. **Il pezzo dopo.** Con l'avanzamento automatico il roll successivo si apre da solo dopo ogni assegnazione, quindi un boss con cinque pezzi sono cinque conferme. C'è sempre **un solo pezzo in corso**: il roll successivo si apre dopo l'assegnazione del precedente, così i crediti del suo vincitore sono già addebitati. Per questo non esiste il pulsante *Conferma tutto*: non c'è mai una seconda proposta in attesa.
@@ -84,11 +87,11 @@ Tutto quello che l'addon scrive in `/raid` è scritto nella **lingua della gilda
 | Colonna | Significato |
 |---|---|
 | **Candidato** | Il nome, nel colore della classe. |
-| **Crediti** | I crediti del giocatore all'apertura del roll di questo pezzo (congelati per il pezzo, così il risultato è quello contro cui il raid ha rollato). |
+| **Crediti** | I crediti del giocatore all'apertura del roll di questo pezzo, quelli del main per un alt; il popup del giocatore mostra lo stesso numero (congelati per il pezzo, così il risultato è quello contro cui il raid ha rollato). |
 | **Risposta** | Main-spec, Off-spec o Passo; un punto se non ha ancora risposto. I giocatori non aggiungono più un'etichetta né una nota: quanto il pezzo è un upgrade lo dice l'addon (colonna seguente). Un'etichetta o una nota mandate da un addon più vecchio si ignorano. |
 | **Upgrade** | Il badge che l'addon del giocatore ha calcolato per la spec della sua risposta, contro l'equipaggiamento che indossava durante lo scontro col boss: *Upgrade grande · ilvl +26* (verde o slot vuoto), *Upgrade medio · ilvl +13* (blu, o viola di una season precedente), *Upgrade piccolo · ilvl +6* (viola di questa season), *Nessun upgrade*, *Non confrontabile*, *Non usabile*; un punto se il suo addon non ha mandato nulla (una versione più vecchia, o la gilda ha spento il badge). **Passa il mouse sulla riga** per vedere i badge di entrambe le spec, i pezzi che indossava e la regola. Informa il council e non cambia mai la proposta (vedi [[Suggerimenti di upgrade|Upgrade-Hints-it]]). Clicca l'intestazione per ordinare: prima gli upgrade grandi. |
 | **Roll** | Il primo roll 1-100 del round in corso (un reroll lo sostituisce per i pari). |
-| **Note** | *Proposto* per il vincitore; *Non ha ancora risposto* a round aperto; il motivo per cui un roll è stato scartato (un secondo roll, non 1-100, troppo presto, **l'addon non è attivo**); *Upgrade ignorato* o *Possibile spreco* quando una [segnalazione del council](#segnalazioni-del-council) nomina il giocatore. |
+| **Note** | *Proposto* per il vincitore; *Non ha ancora risposto* a round aperto; il motivo per cui un roll è stato scartato (un secondo roll, non 1-100, troppo presto, **l'addon non è attivo**, **fuori dal roster**); *Upgrade ignorato* o *Possibile spreco* quando una [segnalazione del council](#segnalazioni-del-council) nomina il giocatore. |
 
 Ordina cliccando su un'intestazione. La lista è in ordine: prima main-spec, poi meno crediti, poi il roll più alto. In un reroll i giocatori non pari sono attenuati.
 
@@ -148,7 +151,7 @@ Senza motivo non si scrive nulla. Annullare e correggere i crediti richiedono il
 
 Premi **Modifica** su una proposta. Si apre una scheda con:
 
-- **Nuovo vincitore**: prima i candidati (con risposta e crediti), poi il resto del raid, poi **Alla banca di gilda** e **Da disincantare**. Un nuovo vincitore paga il costo della propria risposta, o il costo pieno se non ha risposto.
+- **Nuovo vincitore**: prima i candidati (con risposta e crediti), poi il resto del raid che è nel roster (per gli altri nessuno pagherebbe), poi **Alla banca di gilda** e **Da disincantare**. Un nuovo vincitore paga il costo della propria risposta, o il costo pieno se non ha risposto.
 - **Costo in crediti**: cambialo se il vincitore deve pagare altro.
 - **Motivo (obbligatorio)**: uno dell'elenco, mai testo libero:
 

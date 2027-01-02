@@ -44,6 +44,10 @@ local function raid(tune, opts)
 	local L = assert(a.NightController:Ledger())
 	assert(a.Season.Open(L, { author = full("Aurel"), ts = a.Compat.ServerTime(), season = "S1",
 		instances = { { id = 409, size = 40 } } }, nil, a.PermissionService:Gate()))
+	for _, n in ipairs(NAMES) do   -- everybody is in the roster (M11-2)
+		assert(a.Members.Join(L, { author = full("Aurel"), ts = a.Compat.ServerTime(), season = "S1", member = full(n) }, nil,
+			a.PermissionService:Gate()))
+	end
 	local r = a.Rules.Current(L)
 	r.session.autoAdvance = false
 	if tune then tune(r) end

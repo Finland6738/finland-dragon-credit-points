@@ -4,6 +4,8 @@
 
 This page is for **every raider**. When the master looter opens the roll of an item, the addon shows you a small window, the **item popup**. You choose with **three buttons**, and it goes away when the round closes. You never have to type `/roll` yourself.
 
+You also need to be in the guild's **roster**, as a main or as an alt linked to one: see [If something goes wrong](#if-something-goes-wrong). An alt rolls with the credits of its main, and the main pays.
+
 You need the addon active: only raiders with the addon can answer and roll, and a `/roll` typed by a player without it is set aside (see [[Addon Check|Addon-Check]]).
 
 ## The popup
@@ -16,7 +18,7 @@ From top to bottom:
 
 - **The title line.** *ROLL OPEN · boss name* (or *REROLL*, or *FREE ROLL*, see below), and on the right the **timer** in minutes and seconds. It turns amber in the last five seconds and says *Paused* while the master looter pauses. The small cross hides the card for this round.
 - **The item.** Its icon and name in the colour of its quality, and under it the slot, the kind (cloth, plate, one-handed sword...) and the item level. **Hover the icon or the name** to see the game's own tooltip for the item, with the comparison with what you wear.
-- **The cost chip**, for example *WEAPON · 2 CREDITS*: the category the guild's table gave the item and what you pay if you win it with the answer you have chosen (before you answer, the full cost). *COUNCIL* means the cost is set by the council. Next to it, when this client knows the guild's credits table, **your credits and your estimated place in the queue**: *Your credits 2 · queue ~3*. The place is "1 + the raid members with fewer credits"; it is an estimate, because a tie is decided by the roll.
+- **The cost chip**, for example *WEAPON · 2 CREDITS*: the category the guild's table gave the item and what you pay if you win it with the answer you have chosen (before you answer, the full cost). *COUNCIL* means the cost is set by the council. Next to it, when this client knows the guild's credits table, **your credits and your estimated place in the queue**: *Your credits 2 · queue ~3*. They are the same credits the master looter sees; for an alt, those of its main. The place is "1 + who comes before you among those who can roll"; it is an estimate, because a tie is decided by the roll.
 - **The upgrade badge**, for example *Medium upgrade · ilvl +13*: computed by your addon, see [Is it an upgrade?](#is-it-an-upgrade) below.
 - **The timer bar**, which empties as the time runs out, and **the line of help**.
 - **Three buttons: Pass, Roll Main-spec, Roll Off-spec.** That is all you choose.
@@ -73,6 +75,9 @@ The line of help under the bar tells you what to do now: *Pass, or roll for main
 
 - *Your answer could not be sent.* The addon could not hand your answer to the raid channel, and nothing was rolled; press the button again.
 - *The game did not let the addon roll: type /roll 1-100 now.* Your answer went, but the client refused the roll from the button; press the button again or type the command yourself straight away: your click already told the master looter, so a roll typed within a few seconds (the guild's window, 10 seconds by default) counts the same.
+- *You are not in the guild's roster, so you cannot roll.* Nobody would pay for the item. Ask an officer to add you, or open **Roster › Pool › Join the roster** (or **Link as alt**) and wait for the approval. The buttons come back as soon as you are in, if the round is still open; if you had pressed one before, press it again.
+- *You are inactive in the guild's roster, so you do not roll.* Ask an officer to make you active again.
+- **Nothing explains it and your roll does not count.** With version 1.0.5 or older the popup cannot tell you that you are outside the roster: update the addon, or ask the master looter, who sees your name.
 - **You reloaded the interface or logged in during a roll.** The master looter's addon sends your popup back with your answer as it was. The gear of the boss fight is kept across the reload.
 - **You joined the raid after the roll opened.** You see the popup, but the raid of an item is fixed when its roll opens: your answer is not counted for that item, only from the next one.
 

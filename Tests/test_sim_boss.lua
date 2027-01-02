@@ -80,6 +80,10 @@ local function raid()
 	local L = assert(a.NightController:Ledger(), "the guild's ledger")
 	assert(a.Season.Open(L, { author = ML, ts = a.Compat.ServerTime(), season = "S1",
 		instances = { { id = 409, size = 40 } } }, nil, a.PermissionService:Gate()))
+	for _, n in ipairs(NAMES) do   -- everybody is in the roster (M11-2): who is not cannot roll (test_session_context.lua)
+		assert(a.Members.Join(L, { author = ML, ts = a.Compat.ServerTime(), season = "S1", member = full(n) }, nil,
+			a.PermissionService:Gate()))
+	end
 	-- the master looter opens the night: its client asks the raid who runs the addon
 	local night, code = a.NightController:Open({ instanceID = 409 })
 	assert(night, "the night opens: " .. tostring(code))

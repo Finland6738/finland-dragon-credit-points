@@ -27,8 +27,12 @@
 --   proposal = { kind, target, winner, cost, response, tier, roll, credits, reasons, flags, modified, mlReason,
 --                ruleWinner, ruleCost, autoIn } | nil   (the selected item's proposal, or its award once assigned),
 --   sid = the session's id, gear = {[player] = the roll-cheating evidence, Domain/Cheat.lua} | nil (M7-5d),
---   pool = { names } (everybody the selected item's roll counted as present: who the master looter can pick instead),
+--   pool = { names } (everybody the selected item's roll counted as present and in the roster: who the master looter can
+--                 pick instead; a candidate with `barred` cannot be picked),
 --   missing = { names }  (raid members who cannot roll: no addon, §4.1) | nil,
+--   outside = { names } | nil, inactive = { names } | nil, nobody = code | nil   (M11-2: who of the raid cannot roll because
+--                 they are not in the roster, or are inactive in it; nobody = ROSTER_EMPTY or NOBODY_IN_ROSTER when nobody of
+--                 the raid could roll: the session does not start),
 --   votes = { open, total, tally = { { choice, name, n } } (most votes first), voters = { [voter] = choice } } | nil
 --                 (the council's votes on the selected item's proposal, M5-5: the master looter sees them before
 --                 confirming; nil when the council does not vote on it),
@@ -111,6 +115,32 @@ function SB.ProposalText(p)
 		return L()["ML_PROPOSAL_NOBODY"]:format(table.concat(R.List("REASON", p.reasons), " "))
 	end
 	return L()["ML_PROPOSAL"]:format(who, SB.CreditsText(p.cost), table.concat(R.List("REASON", p.reasons), " "))
+end
+
+-- "The credits are charged to the main, Corin." for a proposal or an awarded item whose winner is a linked alt (M11-2), or nil.
+-- locale-key: ML_PAYS_MAIN
+function SB.MainLine(p)
+	if type(p) ~= "table" or not p.main then return nil end
+	return L()["ML_PAYS_MAIN"]:format(short(p.main))
+end
+
+-- Who cannot roll because of the roster, by name, and how to add them (M11-2); "" when everybody can.
+-- locale-key: ML_OUTSIDE ML_OUTSIDE_INACTIVE
+function SB.OutsideText(board)
+	if type(board) ~= "table" then return "" end
+	local function names(list)
+		local out = {}
+		for i, n in ipairs(list) do out[i] = short(n) end
+		return table.concat(out, ", ")
+	end
+	local parts = {}
+	if board.nobody then
+		parts[1] = ns.Reasons.Text("REFUSAL", board.nobody)
+	elseif board.outside then
+		parts[1] = L()["ML_OUTSIDE"]:format(names(board.outside))
+	end
+	if board.inactive then parts[#parts + 1] = L()["ML_OUTSIDE_INACTIVE"]:format(names(board.inactive)) end
+	return table.concat(parts, " ")
 end
 
 -- "Awarded to Bryn for 1 credit." (an item already assigned)
@@ -340,7 +370,9 @@ local function hostItem(s, i, item, response)
 		hold = item.hold, boe = item.boe, rejected = item.rejected and #item.rejected or 0,
 		cost = response and item.costs and item.costs[response] or nil,
 		legendary = type(item.legendary) == "table" and item.legendary.name or nil }   -- a chain piece's project (M5-6)
-	if item.award then out.winner, out.paid, out.target = item.award.member, item.award.cost, item.award.target end
+	if item.award then
+		out.winner, out.paid, out.target, out.main = item.award.member, item.award.cost, item.award.target, item.award.main
+	end
 	return out
 end
 
@@ -361,7 +393,9 @@ local function hostProposal(item, now)
 	local target = p.target or (p.kind == "BANK" and "bank") or (p.kind == "DISENCHANT" and "disenchant") or "member"
 	local autoIn
 	if item.autoAt then autoIn = max(0, item.autoAt - now) end
-	return { kind = p.kind, target = target, winner = p.winner, cost = p.cost, response = p.response, tier = p.tier,
+	local main = target == "member" and p.winner and item.mains and item.mains[p.winner] or nil
+	if main == p.winner then main = nil end
+	return { kind = p.kind, target = target, winner = p.winner, main = main, cost = p.cost, response = p.response, tier = p.tier,
 		roll = p.roll, credits = p.credits, reasons = p.reasons or {}, flags = p.flags or {},
 		modified = item.intervention ~= nil, mlReason = item.intervention and item.intervention.reason,
 		ruleWinner = item.rule and item.rule.winner, ruleCost = item.rule and item.rule.cost, autoIn = autoIn,
@@ -369,17 +403,22 @@ local function hostProposal(item, now)
 end
 
 -- The roll a player shows in the table: their first roll in the newest round that has one (a reroll replaces the roll
--- of the tied). Rolls outside the rules' range are not shown (Priority discards them).
+-- of the tied). Rolls outside the rules' range are not shown (Priority discards them); one made while the roster kept the
+-- player out (M11-2) only when they have no other.
 local function rollOf(item, player, rollMin, rollMax)
 	local rounds = {}
 	for _, r in ipairs(item.rounds or {}) do rounds[#rounds + 1] = r end
 	if item.round then rounds[#rounds + 1] = item.round end
+	local refused
 	for i = #rounds, 1, -1 do
 		for _, r in ipairs(rounds[i].rolls or {}) do
-			if r.player == player and r.min == rollMin and r.max == rollMax then return r.value end
+			if r.player == player and r.min == rollMin and r.max == rollMax then
+				if not r.no then return r.value end
+				refused = refused or r.value
+			end
 		end
 	end
-	return nil
+	return refused
 end
 
 local function hasRolled(item, player)
@@ -404,7 +443,8 @@ local function hostCandidates(s, item, proposal, env, byPlayer)
 	for _, x in ipairs(item.round and item.round.rolls or {}) do names[x.player] = true end
 	if item.state == "ROLLING" and type(item.present) == "table" then   -- who has not answered yet
 		for p in pairs(item.present) do
-			if item.present[p] == true and (not priority.requireAddon or type(item.addon) ~= "table" or item.addon[p] == true) then
+			if item.present[p] == true and (not priority.requireAddon or type(item.addon) ~= "table" or item.addon[p] == true)
+				and not ns.SessionFSM.Barred(item, p) then
 				names[p] = true
 			end
 		end
@@ -432,9 +472,12 @@ local function hostCandidates(s, item, proposal, env, byPlayer)
 			upgrade = response == "OS" and (upOS or upMS) or upMS,
 			equipped = item.equipped and item.equipped[p] or nil, flags = byPlayer and byPlayer[p] or nil }
 		local rolled = hasRolled(item, p)
-		if rolled and priority.requireAddon and type(item.addon) == "table" and item.addon[p] ~= true then
+		row.barred = ns.SessionFSM.Barred(item, p)
+		if rolled and row.barred then
+			row.flag = { group = "DISCARD", code = row.barred }
+		elseif rolled and priority.requireAddon and type(item.addon) == "table" and item.addon[p] ~= true then
 			row.flag = { group = "DISCARD", code = "NO_ADDON" }
-		elseif discards[p] then
+		elseif discards[p] and not ns.SessionFSM.ROSTER_CODES[discards[p]] then   -- added since that roll: they may roll again
 			row.flag = { group = "DISCARD", code = discards[p] }
 		end
 		out[#out + 1] = row
@@ -526,7 +569,7 @@ local function buildHost(s, env, selected, readOnly)
 		b.gear = item.gear   -- the roll-cheating evidence by player (M7-5d), for the inspection's cross-check
 		b.pool = {}
 		for p in pairs(type(item.present) == "table" and item.present or {}) do
-			if item.present[p] == true then b.pool[#b.pool + 1] = p end
+			if item.present[p] == true and not ns.SessionFSM.Barred(item, p) then b.pool[#b.pool + 1] = p end
 		end
 		table.sort(b.pool)
 		b.selectedItem = items[sel]
@@ -534,6 +577,12 @@ local function buildHost(s, env, selected, readOnly)
 		b.candidates, b.pool, b.flags = {}, {}, {}
 	end
 	b.actions = readOnly and {} or hostActions(s, sel, item)
+	local gaps = s.state ~= "ENDED" and ns.SessionFSM.RosterGaps(s, env.roster)
+	if gaps then
+		b.outside = #gaps.outside > 0 and gaps.outside or nil
+		b.inactive = #gaps.inactive > 0 and gaps.inactive or nil
+		b.nobody = gaps.nobody
+	end
 	return b
 end
 
@@ -626,6 +675,13 @@ local function buildView(v, env, selected)
 		local votes = v.votes and v.votes[sel]
 		if votes or p.vc then b.votes = votesOf(votes or {}, not p.vc) end
 	end
+	local function listed(set)
+		local out = {}
+		for name in pairs(set or {}) do out[#out + 1] = name end
+		table.sort(out)
+		return #out > 0 and out or nil
+	end
+	if env.who then b.outside, b.inactive = listed(env.who.no), listed(env.who.ia) end
 	b.flags = {}
 	if env.verdicts and sel then b.candidates, b.flags, b.gear = viewCandidates(v, env, sel, b) end
 	return b
@@ -636,7 +692,8 @@ end
 
 -- `view` is SessionController:View(): { host = true, session } or { host = false, view }. env = { now, classOf(name),
 -- held, rollSeconds, verdicts (this client may see the verdicts and the flags: Flags.MaySee, M5-4), and for the view
--- the rules' sections priority, upgrade, council }. `selected` = the item index the window shows (nil: follow the session). nil without a view.
+-- the rules' sections priority, upgrade, council, and `who` = Protocol.Session:Who(); for the host `roster` =
+-- SessionContext.Roster (M11-2) }. `selected` = the item index the window shows (nil: follow the session). nil without a view.
 function SB.Build(view, env, selected)
 	if type(view) ~= "table" then return nil end
 	env = type(env) == "table" and env or {}
@@ -645,14 +702,14 @@ function SB.Build(view, env, selected)
 end
 
 -- The proposal a modification would give, as a board proposal (the dialog's live difference); nil and a code when the
--- state machine would refuse it.
-function SB.Preview(session, change, now, by)
+-- state machine would refuse it. Of `env` (App/SessionContext.lua) only the roster is used: nothing can be written here.
+function SB.Preview(session, change, now, by, env)
 	local FSM = ns.SessionFSM
 	local copy = FSM.Copy(session)
 	local input = {}
 	for k, v in pairs(change) do input[k] = v end
 	input.type, input.ts, input.by = "MODIFY", now, by or session.ml
-	local ok, code = FSM.Step(copy, input, {})
+	local ok, code = FSM.Step(copy, input, { roster = env and env.roster })
 	if not ok then return nil, code end
 	local item = copy.items[copy.active]
 	return hostProposal(item, now)

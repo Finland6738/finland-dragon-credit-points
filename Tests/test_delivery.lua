@@ -49,7 +49,7 @@ local function bench(n)
 	local b = { L = Lg().New(), store = {}, n = n or 3 }
 	assert(FDCP.Season.Open(b.L, { author = MASTER, ts = 1, season = "S1", instances = { { id = 9001, size = 20 } } }))
 	SC():Bind(b.L, b.store)
-	SC().Env = function(self) return { ledger = self:Ledger() } end   -- the permission gate is tested in test_permissions.lua
+	FDCP.SessionContext.Env = function(L) return { ledger = L } end   -- the permission gate is tested in test_permissions.lua
 	Mock.loot.Set{ method = "master", masterLooter = true, threshold = 3, slots = slotsOf(b.n),
 		candidates = { "Aurel", "Bryn", "Corin", "Dara" } }
 	function b.s() return SC().session end

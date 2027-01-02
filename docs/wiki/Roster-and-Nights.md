@@ -25,6 +25,8 @@ The buttons at the top right depend on where you stand in the open season:
 - **Link as alt** when this character is an alt: pick your main from the list and **Send**. An alt has no credits of its own; it uses its main's.
 - **Declare your specs** when an officer added you without a declaration (for example with **Add the raid group**): the same form, and an officer approves it.
 
+**Only who is in the roster can roll for loot.** If you are not, the item popup says so and its buttons are off. As soon as an officer adds you or approves your request you can roll, also in the round that is open.
+
 Under the buttons a line follows your request: *waiting to be sent* (a chat lockdown, for example), *sent, waiting for an officer*, *received by an officer, pending*, *approved* or *rejected*. If no officer was online, the addon sends the request again once after your next login. You can send a new request after 30 seconds; it replaces your pending one.
 
 Your declaration is fixed for the season once approved: to change it later, ask an officer.
@@ -36,6 +38,7 @@ Anyone with the permission *manage the roster* (officers by default) also sees:
 - The small arrow on every row (**Make Raider** up, **Make Trial** down; the words show with the mouse on it): changes the member's status. The change is written in the ledger and logged like every other.
 - **Requests to approve**: the declarations to join the pool and the alt links that players ask for. **Approve** writes the member (with the late-joiner credits of the guild's rules) or the alt link; **Reject** drops the request. The player sees the decision, and the request leaves the other officers' lists too.
 - **Add a player**: a list of the raid group's and the guild's characters who are not in the pool (the raid first, with the class read from the game). Pick one, fill MS1 (and MS2, OS, days, note if you know them), press **Add to the roster** and confirm: the window shows the credits the player starts with (the guild's late-joiner rule).
+- **Both ways work during a night or a loot session.** The master looter sees by name who in the raid is outside the roster; once added, they can roll without making the session again. If you are not the master looter, they get your addition with the officers' sync, usually within seconds.
 - **Add the raid group**: adds in one go every guild member of your raid who is not in the pool yet, after a confirmation that lists them. They join **without a declaration** (only the class), with the late-joiner credits; each of them then sends **Declare your specs** from their own window, and you approve it. Players from outside the guild are never added.
 - Under the requests, the line **Without a declaration** lists the members who still have to declare.
 

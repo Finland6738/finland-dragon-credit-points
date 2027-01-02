@@ -29,7 +29,7 @@ ns.Protocol, ns.modules.Protocol = Protocol, Protocol
 local type, ipairs, tostring, tonumber, floor = type, ipairs, tostring, tonumber, math.floor
 local match, gmatch = string.match, string.gmatch
 
-Protocol.VERSION = 7         -- the session protocol this client speaks (raise it when a session message changes);
+Protocol.VERSION = 8         -- the session protocol this client speaks (raise it when a session message changes);
                              -- 2 = the loot session messages of M4-1 (1 = the presence check of M3 only);
                              -- 3 = SRESP carries the upgrade verdicts and the worn pieces (M5-2): optional fields, so
                              --     a client of protocol 2 still understands every message and is understood
@@ -50,6 +50,10 @@ Protocol.VERSION = 7         -- the session protocol this client speaks (raise i
                              --     and SOPEN / SSTATE carry the season's item-level band (`ib = { min, max }`). An older
                              --     client's `lb`, `lo`, `n`, `lm` and its BIG / SMALL verdicts (with `b`, `p`) are read
                              --     and ignored: its response still counts, without a badge
+                             -- 8 = SWHO (M11-2): who the roster keeps out of an item's roll, and the credits the others roll
+                             --     with. A client of protocol 2 to 7 drops it unread: it shows the credits of its own
+                             --     snapshot, and its answer from outside the roster is refused without a word. It carries no
+                             --     `q`, so an older client sees no gap. An older ML sends none: nothing changes here
 Protocol.MIN = 2             -- the oldest session protocol this client still understands
 Protocol.MAX_NAMES = 40      -- a HELLOQ names at most this many members; more means "everybody"
 Protocol.MAX_VERSION_LEN = 32
@@ -253,6 +257,14 @@ end
 --                                                                 message is ignored, a second click is a DUPLICATE). No
 --                                                                 roll value: the roll itself is the server's, read from
 --                                                                 the chat. Always the sender's own, like SRESP
+--   SWHO     RAID or   i, r, no?, ia?, cr?, ni?                   who rolls for item i (M11-2, ADR 0017), after the SROLL of a
+--            WHISPER                                              round anybody may roll in, again when an officer's change lets
+--                                                                 somebody in, after a SSTATE, and by whisper to a player
+--                                                                 whose answer was refused. no = the names outside the roster,
+--                                                                 ia = the members set inactive, cr = { [name] = credits } of
+--                                                                 the others as the master looter ranks them, ni = { [name] =
+--                                                                 nights } with the metric "credits per night". No `q`: it is
+--                                                                 not part of the sequence, a lost one is not asked for
 --   SVOTE    RAID      i, c                                       a council member's vote on the proposal of item i
 --                                                                 (M5-5): c = the player they vote for. Always the
 --                                                                 sender's own vote, like SRESP. SPROP carries `vc` = the
@@ -277,14 +289,14 @@ end
 --             "ROLL_INTENT"(intent)           a roll intent for the hosted session's open round (M7-2d):
 --                                             { player, i, r, n, ts }; Adapters/RollListener.lua matches it to a roll
 --             "SESSION_VIEW"(view, what, i, who) the view changed: what = OPENED, ITEMS, ROLL, CLOSED, PROPOSAL,
---                                             RESULT, PAUSE, ENDED, SYNCED, RESPONSE, VOTE, CLEARED
+--                                             RESULT, PAUSE, ENDED, SYNCED, RESPONSE, VOTE, WHO, CLEARED
 --             "SESSION_REFUSED"(code, sender) a session message refused (FORGED, NOT_ML, NOT_IN_RAID, BUSY, ...)
 local Session = {}
 Protocol.Session = Session
 
 Session.CONTROL = { SOPEN = true, SROLL = true, SCLOSE = true, SPROP = true, SRESULT = true, SPAUSE = true, SEND = true }
 Session.TYPES = { "SOPEN", "SROLL", "SRESP", "SCLOSE", "SPROP", "SRESULT", "SPAUSE", "SEND", "SSYNCQ", "SSTATE", "SVOTE",
-	"SRINT" }
+	"SRINT", "SWHO" }
 Session.OUTCOMES = { AWARDED = true, REJECTED = true, DELIVERED = true }
 Session.TARGETS = { member = true, bank = true, disenchant = true }
 Session.MAX_ITEMS = 16      -- items of one session (a boss drops far fewer)
@@ -658,12 +670,58 @@ function Session.MessageFor(s, e)
 	return nil
 end
 
+-- Who rolls for item `index` and with what credits, as the master looter's session froze it (M11-2): the fields of SWHO, or
+-- nil when the roster or the raid is not known.
+function Session.WhoFor(s, index)
+	local item = s.items[index]
+	if not item or type(item.mains) ~= "table" or type(item.present) ~= "table" then return nil end
+	local msg = { t = "SWHO", s = s.id, i = index, r = net(s).rounds[index] or 1, no = {}, ia = {}, cr = {},
+		ni = item.nights and {} or nil }
+	for p, here in pairs(item.present) do
+		if here == true then
+			local code = ns.SessionFSM.Barred(item, p)
+			if code then
+				local list = code == "INACTIVE" and msg.ia or msg.no
+				list[#list + 1] = p
+			else
+				msg.cr[p] = item.credits[p] or 0
+				if msg.ni then msg.ni[p] = item.nights[p] or 0 end
+			end
+		end
+	end
+	table.sort(msg.no)
+	table.sort(msg.ia)
+	if #msg.no == 0 then msg.no = nil end
+	if #msg.ia == 0 then msg.ia = nil end
+	return msg
+end
+
+-- The SWHO of the open round for one player (after their SSTATE, or when their answer was refused).
+local function whisperWho(s, player)
+	local item = s.active and s.items[s.active]
+	if not item or not item.round or item.round.among ~= nil then return false end
+	local msg = Session.WhoFor(s, s.active)
+	if not msg or not ns.Transport then return false end
+	ns.Transport:Send("WHISPER", msg, { target = player, key = "SWHO:" .. player, prio = "ALERT", ttl = Session.STATE_TTL })
+	return true
+end
+
+-- The master looter refused the answer of `player` because of the roster: they are told why, once per round.
+function Session:TellRefused(player)
+	local s = self.host
+	if not s or not s.active or player == me() then return false end
+	local key = s.active .. ":" .. (net(s).rounds[s.active] or 1) .. ":" .. tostring(player)
+	if self.told[key] then return false end
+	self.told[key] = true
+	return whisperWho(s, player)
+end
+
 -- Binds the session this client runs as master looter (nil unbinds). Its view is rebuilt from it at once, so a /reload
 -- of the ML resumes the view with the saved session. Returns true, or nil and "session".
 function Session:Host(s)
 	if s ~= nil and (type(s) ~= "table" or not isSid(s.id) or type(s.items) ~= "table") then return nil, "session" end
 	self.host = s
-	self.served = {}
+	self.served, self.told = {}, {}
 	if s then
 		local n = net(s)
 		if n.open then self:ApplyState(Session.StateFor(s, me()), fullName(s.ml), true) end
@@ -679,6 +737,13 @@ function Session:Publish(effects, s)
 	local count = 0
 	for _, e in ipairs(effects) do
 		local msg = type(e) == "table" and Session.MessageFor(s, e) or nil
+		if type(e) == "table" and e.type == "WHO_ROLLS" then   -- not part of the sequence (M11-2)
+			local who = Session.WhoFor(s, e.item)
+			if who then
+				self:OnWho(copy(who), fullName(s.ml), true)
+				if ns.Transport then ns.Transport:Send("RAID", who, { prio = "ALERT", key = "SWHO" }) end
+			end
+		end
 		if msg then
 			msg.s, msg.q = s.id, nextSeq(s)
 			self:OnControl(copy(msg), fullName(s.ml), true)
@@ -724,8 +789,62 @@ function Session:OnSyncAsk(msg, from)
 	if ns.Transport then
 		ns.Transport:Send("WHISPER", Session.StateFor(s, from), { target = from, key = "SSTATE:" .. from, prio = "ALERT",
 			ttl = Session.STATE_TTL })
+		whisperWho(s, from)
 	end
 	return true
+end
+
+-- SWHO (M11-2): who the roster keeps out of the item's roll, and the credits of the others. Taken from the master looter of
+-- the session in view only. An answer this client noted from a player who is out is forgotten: it did not count, and the
+-- player answers again if an officer lets them in.
+function Session:OnWho(msg, from, own)
+	local v = self.view
+	if not isSid(msg.s) or not isInt(msg.i, 1) or not isInt(msg.r, 1) then return refuse("BAD", from) end
+	if not v or v.s ~= msg.s then return false, "UNKNOWN_SESSION" end
+	if v.ml ~= from then return refuse("NOT_ML", from) end
+	local no, ia = nameList(msg.no), nameList(msg.ia)
+	if not v.items[msg.i] or no == false or ia == false then return refuse("BAD", from) end
+	local function numbers(t)
+		local out, n = {}, 0
+		for name, x in pairs(type(t) == "table" and t or {}) do
+			local full = nameOf(name)
+			n = n + 1
+			if n > Protocol.MAX_NAMES then break end
+			if full and isNum(x) then out[full] = x end
+		end
+		return out
+	end
+	local old = self.who
+	if old and old.s == msg.s and old.i == msg.i and old.r > msg.r then return refuse("STALE", from) end
+	local who = { s = msg.s, i = msg.i, r = msg.r, no = {}, ia = {}, cr = numbers(msg.cr),
+		ni = type(msg.ni) == "table" and numbers(msg.ni) or nil }
+	local function out(list, set)
+		for _, name in ipairs(list or {}) do
+			set[name] = true
+			if v.responses[msg.i] then v.responses[msg.i][name] = nil end
+			if name == me() then v.mine[msg.i] = nil end
+		end
+	end
+	out(no, who.no)
+	out(ia, who.ia)
+	self.who = who
+	emit("SESSION_VIEW", v, "WHO", msg.i)
+	return true
+end
+
+-- What SWHO said of item `index` (nil: the one in progress): { s, i, r, no = set, ia = set, cr = { [name] = credits }, ni? },
+-- or nil when nothing was said. Read only.
+function Session:Who(index)
+	local v, w = self.view, self.who
+	if not v or not w or w.s ~= v.s or w.i ~= (index or v.a) then return nil end
+	return w
+end
+
+-- The code that keeps `name` out of item `index` in this client's view (NOT_IN_ROSTER, INACTIVE), or nil.
+function Session:Barred(index, name)
+	local w = self:Who(index)
+	if not w or not name then return nil end
+	return w.no[name] and "NOT_IN_ROSTER" or w.ia[name] and "INACTIVE" or nil
 end
 
 -- SRESP: the ML turns it into a RESPONSE input for the open round (the player is the sender); every client notes it in
@@ -741,7 +860,7 @@ function Session:OnResponse(msg, from, own)
 			gear = r.cg })
 	end
 	local v = self.view
-	if v and v.s == r.s and v.round and v.round.i == r.i and v.round.r == r.r and v.round.cl then
+	if v and v.s == r.s and v.round and v.round.i == r.i and v.round.r == r.r and v.round.cl and not self:Barred(r.i, from) then
 		v.responses[r.i] = v.responses[r.i] or {}
 		v.responses[r.i][from] = { rs = r.rs, vd = r.vd, eq = r.eq, cg = r.cg }
 		if from == me() then v.mine[r.i] = r.rs end
@@ -1159,7 +1278,8 @@ end
 function Session:OnMessage(msg, sender, dist)
 	if type(msg) ~= "table" then return false end
 	local t = msg.t
-	if not (Session.CONTROL[t] or t == "SRESP" or t == "SVOTE" or t == "SRINT" or t == "SSYNCQ" or t == "SSTATE") then
+	if not (Session.CONTROL[t] or t == "SRESP" or t == "SVOTE" or t == "SRINT" or t == "SSYNCQ" or t == "SSTATE"
+		or t == "SWHO") then
 		return false
 	end
 	local from = fullName(sender)
@@ -1172,6 +1292,10 @@ function Session:OnMessage(msg, sender, dist)
 		if dist ~= "RAID" and dist ~= "WHISPER" then return refuse("DIST", from) end
 		return self:OnSyncAsk(msg, from)
 	end
+	if t == "SWHO" then
+		if dist ~= "RAID" and dist ~= "WHISPER" then return refuse("DIST", from) end
+		return self:OnWho(msg, from, false)
+	end
 	if dist ~= "RAID" then return refuse("DIST", from) end
 	if t == "SRESP" then return self:OnResponse(msg, from, false) end
 	if t == "SVOTE" then return self:OnVote(msg, from, false) end
@@ -1183,9 +1307,12 @@ function Session:Reset()
 	self.host, self.view, self.raid, self.served = nil, nil, nil, {}
 	self.syncAt, self.syncToken, self.lastRefused = nil, nil, nil
 	self.clicks, self.nonce = {}, nil
+	self.who, self.told = nil, {}
 	for k in pairs(self.stats) do self.stats[k] = 0 end
 end
 Session.served = {}
+Session.told = {}   -- [item:round:player] = the refusal was explained (M11-2)
+Session.who = nil   -- the last SWHO
 
 if ns.Codec then
 	ns.Codec:RegisterType("HELLOQ", {})

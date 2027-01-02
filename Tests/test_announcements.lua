@@ -45,7 +45,7 @@ local function bench(opts)
 	if opts.raid ~= false then Mock.group.Set{ raid = true, members = members } end
 	if opts.gm then Mock.Advance(3) end   -- the guild roster is read: the Guild Master may change the rules
 	SC():Bind(b.L, b.store)
-	SC().Env = function(self) return { ledger = self:Ledger() } end
+	FDCP.SessionContext.Env = function(L) return { ledger = L } end
 	local slots = {}
 	for i, def in ipairs(ITEMS) do slots[i] = { link = link(def.id), name = def.name, quality = 4, sources = { BOSS_GUID, 1 } } end
 	Mock.loot.Set{ method = "master", masterLooter = true, threshold = 3, slots = slots }

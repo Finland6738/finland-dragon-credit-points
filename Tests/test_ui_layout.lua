@@ -408,7 +408,7 @@ local function mlBench()
 	local L1 = FDCP.Ledger.New()
 	assert(FDCP.Season.Open(L1, { author = mlFull("Dara"), ts = 1, season = "S1", instances = { { id = 9001, size = 20 } } }))
 	SC:Bind(L1, {})
-	SC.Env = function(self) return { ledger = self:Ledger() } end
+	FDCP.SessionContext.Env = function(L) return { ledger = L } end
 	local slots = {}
 	for i, def in ipairs(ML_ITEMS) do slots[i] = { link = mlLink(def.id, def.name), name = def.name, quality = 4, sources = { ML_BOSS, 1 } } end
 	Mock.loot.Set{ method = "master", masterLooter = true, threshold = 3, slots = slots }

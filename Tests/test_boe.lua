@@ -425,7 +425,7 @@ local function mockBench(mutate)
 	if mutate then mutate(r.priority) end
 	assert(FDCP.Rules.Change(b.L, { author = MASTER, ts = 10, rules = r, confirmed = true }))
 	SC():Bind(b.L, b.store)
-	SC().Env = function(self) return { ledger = self:Ledger() } end   -- the permission gate is tested above
+	FDCP.SessionContext.Env = function(L) return { ledger = L } end   -- the permission gate is tested above
 	Mock.loot.Set{ method = "master", masterLooter = true, threshold = 3,
 		slots = { { link = BOE_LINK, name = "Mantle of the Inn", quality = 4, sources = { BOSS_GUID, 1 } } },
 		candidates = { "Aurel", "Bryn", "Corin", "Dara" } }

@@ -14,8 +14,9 @@
 --                                still wait in the RollListener buffer, so a held roll is never left out of its round
 --   the ML's commands         -> START, OPEN_ROLL, CLOSE_ROUND, ADVANCE, CONFIRM, REJECT, MODIFY, PAUSE, RESUME, END...
 --
--- Every accepted input goes through Step: SessionFSM.Step with the guild's ledger and the permission gate (CONFIRM
--- writes ITEM_AWARDED with its reason and flag codes there), then the effects go to the raid (Protocol.Session:Publish)
+-- Every accepted input goes through Step: SessionFSM.Step with what App/SessionContext.lua knows of the guild: the ledger,
+-- the permission gate (CONFIRM writes ITEM_AWARDED with its reason and flag codes there), who is in the roster, with whose
+-- credits and nights (M11-2); then the effects go to the raid (Protocol.Session:Publish)
 -- and to the bus. The automatic phases (auto-advance, the reroll among the tied, the next tier, the off-spec tier) are
 -- the FSM's own `settle`: the controller only feeds it the time.
 --
@@ -98,30 +99,6 @@ function SC:Store()
 	return data
 end
 
--- The council's membership for the state machine's VOTE (App/CouncilService.lua: the rank or the explicit list, and
--- present in the raid); nil where the service is not loaded (every voter counts then).
-local function isCouncil()
-	local CS = ns.CouncilService
-	if not CS then return nil end
-	return function(name) return CS:IsMember(name) == true end
-end
-
--- The chain pieces of the season's open legendary projects (M5-6), read from the ledger only when LOOT_OPENED asks.
-local function legendaryPieces(self)
-	return function()
-		local L, s = self:Ledger(), self.session
-		if not L or not s or not ns.Legendary then return nil end
-		return ns.Legendary.Pieces(L, s.season)
-	end
-end
-
--- What the state machine needs besides the input: the ledger, the gate and the stamp of an award (App/LedgerWriter.lua), the
--- council's members and the legendary pieces.
-function SC:Env()
-	local env = ns.LedgerWriter.SessionEnv(self:Ledger())
-	env.isCouncil, env.legendary = isCouncil(), legendaryPieces(self)
-	return env
-end
 
 -- Adopts the saved session after a /reload, a disconnection or a guild change: hosts it, attaches the roll listener,
 -- starts the ticker. Returns the session or nil.
@@ -192,7 +169,7 @@ function SC:Step(input)
 	if type(input) ~= "table" then return nil, "UNKNOWN_INPUT", {} end
 	if input.ts == nil then input.ts = now() end
 	if ML_INPUTS[input.type] and input.by == nil then input.by = me() end
-	local ok, code, effects = F().Step(s, input, self:Env())
+	local ok, code, effects = F().Step(s, input, ns.SessionContext.Env(self:Ledger(), s.season))
 	if not ok then return nil, code, effects end
 	if #effects > 0 then
 		self:Apply(effects)
@@ -260,7 +237,7 @@ function SC:StepOn(which, input)
 	if self.readOnly then return nil, "READ_ONLY", {} end
 	if input.ts == nil then input.ts = now() end
 	if input.by == nil then input.by = me() end
-	local ok, code, effects = F().Step(carry, input, self:Env())
+	local ok, code, effects = F().Step(carry, input, ns.SessionContext.Env(self:Ledger(), carry.season))
 	if not ok then return nil, code, effects end
 	emit("SESSION_CHANGED", self.session, effects)
 	return true, nil, effects
@@ -524,10 +501,14 @@ function SC:OnLoot(collection)
 	return self:Step(input)
 end
 
--- SESSION_INPUT from the protocol: a raider's response, a council member's vote.
+-- SESSION_INPUT from the protocol: a raider's response, a council member's vote. A player who may not roll because of the
+-- roster is told by whisper (M11-2): their client may have missed what the raid was told when the round opened.
 function SC:OnInput(input)
 	if type(input) ~= "table" or (input.type ~= "RESPONSE" and input.type ~= "VOTE") then return end
-	self:Step(input)
+	local ok, code = self:Step(input)
+	if not ok and input.type == "RESPONSE" and F().ROSTER_CODES[code] and ns.Protocol then
+		ns.Protocol.Session:TellRefused(input.player)
+	end
 end
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -607,6 +588,10 @@ function SC:Board(selected)
 		local rules = self:Rules()
 		env.verdicts = self:SeesVerdicts()
 		env.priority, env.upgrade, env.council = rules.priority, rules.upgrade, rules.council
+		env.who = ns.Protocol.Session:Who()
+	else
+		local roster = ns.SessionContext.Env(self:Ledger(), s.season).roster
+		env.roster = roster and roster()
 	end
 	local board = ns.SessionBoard.Build(view, env, selected)
 	if board and ns.CheatService then ns.CheatService:Decorate(board) end   -- roll cheating (M7-5d)
@@ -622,7 +607,7 @@ function SC:PreviewModify(change)
 	local copy = {}
 	for k, v in pairs(change) do copy[k] = v end
 	copy.reason = copy.reason or "OTHER"   -- the reason is mandatory in the real input; the preview only shows the effect
-	return ns.SessionBoard.Preview(s, copy, now(), me())
+	return ns.SessionBoard.Preview(s, copy, now(), me(), ns.SessionContext.Env(self:Ledger(), s.season))
 end
 
 ---------------------------------------------------------------------------------------------------------------------

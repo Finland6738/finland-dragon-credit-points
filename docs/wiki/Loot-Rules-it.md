@@ -9,6 +9,7 @@ L'addon fa i conti, il master looter decide. Queste sono le regole della gilda (
 - I crediti **non si salvano**: si calcolano dal registro, l'elenco di tutto quello che è successo (assegnazioni, correzioni, nuovi membri). Una correzione è una nuova voce, mai una cancellazione.
 - Una season fa partire tutti da **0 crediti**. La season è un pacchetto di raid (10, 20 e 40 giocatori hanno una sola tabella di crediti, anche Normal e Veteran).
 - **Solo i main** guadagnano e spendono crediti. Un alt è collegato al suo main e usa i crediti del main.
+- **Può rollare solo chi è nel roster** (vedi [Il pool, le dichiarazioni e gli alt](#il-pool-le-dichiarazioni-e-gli-alt)): un main della season aperta, o un alt collegato a uno di loro. Per chiunque altro nessuno pagherebbe.
 - Meno crediti significa una posizione migliore: **vince chi ha meno crediti**, e il roll serve solo a sciogliere le parità.
 - Il roster è **dinamico**: si può entrare a season iniziata. Un nuovo arrivato parte con **i crediti del giocatore che ne ha meno** (fra i membri che hanno giocato almeno una serata), così non salta la fila e non parte nemmeno dietro all'ultimo. Il numero si scrive una volta e resta stabile.
 - **Saltare una serata ufficiale costa +1 credito** (vedi [Assenze](#assenze) più sotto).
@@ -40,6 +41,8 @@ Gli oggetti sotto la soglia di loot del gruppo (di norma i verdi) non sono tracc
 - Conta solo un `/roll` **1-100**, **il primo del round**, fatto da un personaggio nel raid **con l'addon attivo**. Tutto il resto viene messo da parte e mostrato al master looter con il suo motivo.
 - Il roll deve venire dal **pulsante Tira del popup** (regola *I roll contano solo dal pulsante Roll del popup*, accesa di norma): un `/roll` scritto a mano viene messo da parte come `NOT_FROM_BUTTON` e non consuma il turno del giocatore. Il pulsante avvisa l'addon del master looter del clic subito prima del roll del gioco; il roll resta quello del gioco. Chi ha un addon più vecchio di questa regola rolla come prima finché non aggiorna.
 - Chi non ha l'addon non può rispondere né vincere (il master looter lo sa prima del primo roll).
+- Chi **non è nel roster**, o vi è **inattivo**, non può rispondere, rollare né vincere. Il popup gli dice perché, e il master looter vede i nomi prima dell'avvio.
+- Con la regola *meno crediti per serata* i crediti si dividono per le **serate ufficiali giocate dal main** (nessuna conta come una). Aurel con 3 crediti in 6 serate (0,5) viene prima di Bryn con 2 crediti in 2 serate (1).
 
 ## Parità e reroll
 
@@ -122,7 +125,9 @@ Ogni season la gilda ha **un solo roster a rotazione**: il pool dei main. Ogni m
 
 La dichiarazione è **bloccata per tutta la season**. Se qualcosa è sbagliato, la corregge un officer, e la correzione resta nel registro con chi l'ha fatta e quando. Un membro può essere **attivo**, **in prova** (sul sito compare come Trial) o **inattivo** (tiene i crediti, non viene contato e non viene esportato).
 
-**Alt.** Un alt è collegato a un main e **non ha mai crediti suoi**: ciò che vince è addebitato al suo main. Il collegamento lo chiedi dall'addon e lo approva un officer, così nessuno può attaccare un personaggio a un altro giocatore. Vale lo stesso per entrare nel pool: mandi la tua dichiarazione e la approva un officer. **Due fazioni:** chi gioca su entrambe ha **due main, uno per fazione**, collegati come lo stesso giocatore, ciascuno con i propri crediti.
+**Alt.** Un alt è collegato a un main e **non ha mai crediti suoi**: rolla con i crediti del main, e ciò che vince è addebitato al suo main. L'oggetto, lo scambio e la riga in `/raid` vanno al personaggio che ha vinto; la cronologia lo nomina. Il collegamento lo chiedi dall'addon e lo approva un officer, così nessuno può attaccare un personaggio a un altro giocatore. Vale lo stesso per entrare nel pool: mandi la tua dichiarazione e la approva un officer. **Due fazioni:** chi gioca su entrambe ha **due main, uno per fazione**, collegati come lo stesso giocatore, ciascuno con i propri crediti.
+
+**Chi può rollare.** Un membro senza dichiarazione è nel roster e rolla; anche un membro in prova. Un membro **inattivo** no, e un alt **non collegato** è fuori dal roster. Un officer può aggiungere qualcuno a sessione aperta: può rollare subito nel round aperto, e un roll fatto prima di essere aggiunto non conta. Nessuno viene tolto da un pezzo con il roll aperto.
 
 Un officer può compilare una dichiarazione partendo dalla **nota di gilda** (per esempio "Fury / Arms"): l'addon si limita a suggerire le spec che riconosce e l'officer conferma.
 
@@ -229,6 +234,8 @@ Il motore non scrive mai frasi: registra codici brevi, e l'addon li trasforma ne
 | `NOT_ELIGIBLE` | Non fa parte di questo round. |
 | `DUPLICATE` | Un secondo roll nello stesso round: conta solo il primo. |
 | `NOT_FROM_BUTTON` | Scritto a mano: conta solo il pulsante Roll del popup. |
+| `NOT_IN_ROSTER` | Fuori dal roster: non può rollare. |
+| `INACTIVE` | Inattivo nel roster: non rolla. |
 | `TIER_EMPTY` | Nessuno di quel tier poteva rollare: questi roll sono stati messi da parte. |
 
 ### Da dove viene un costo o una categoria
@@ -343,6 +350,10 @@ L'addon legge i ranghi dal roster della gilda, per posizione e mai per nome. Dop
 | `WRONG_PLAYER` | L'oggetto è andato a un altro giocatore. |
 | `NOT_PRESENT` | Non è nel raid. |
 | `NO_ADDON` | L'addon non è attivo: non può rollare. |
+| `NOT_IN_ROSTER` | Questo giocatore non è nel roster: non può rollare né ricevere l'oggetto, perché nessuno lo pagherebbe. Roster › Pool: "Aggiungi giocatore" o "Aggiungi il raid". |
+| `INACTIVE` | Questo giocatore è inattivo nel roster: non rolla. Un officer può renderlo di nuovo attivo in Roster › Pool. |
+| `ROSTER_EMPTY` | Il roster è vuoto, quindi nessuno potrebbe rollare. Apri Roster › Pool e usa "Aggiungi il raid" o "Aggiungi giocatore", poi avvia la sessione. |
+| `NOBODY_IN_ROSTER` | Nessuno in questo raid può rollare: non è nel roster, o vi è inattivo. Apri Roster › Pool e usa "Aggiungi il raid" o "Aggiungi giocatore", poi avvia la sessione. |
 | `NOT_TRACKED` | Sotto la soglia di loot: non entra nella sessione. |
 | `UNKNOWN_TYPE` | Tipo di evento sconosciuto: viene da una versione più recente dell'addon. |
 | `REF_MISSING` | L'evento da annullare non è nel registro. |

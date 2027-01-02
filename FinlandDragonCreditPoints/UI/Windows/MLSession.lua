@@ -662,6 +662,7 @@ local function paintDetail(self, board)
 	if p then
 		main = SB().ProposalText(p)
 		local lines = SB().DiffTexts(p)
+		lines[#lines + 1] = SB().MainLine(p)   -- an alt won: its main pays (M11-2)
 		for _, f in ipairs(SB().FlagTexts(p, board.flags)) do lines[#lines + 1] = f end
 		for _, f in ipairs(SB().FlagLines(board.flags)) do lines[#lines + 1] = f end   -- the council's (M5-4)
 		if p.autoIn then lines[#lines + 1] = L["ML_AUTO_IN"]:format(math.ceil(p.autoIn)) end
@@ -671,10 +672,15 @@ local function paintDetail(self, board)
 		sub = table.concat(lines, " ")
 	elseif sel.winner then
 		main = SB().AwardText(sel)
-		sub = table.concat(SB().FlagLines(board.flags), " ")
+		local lines = SB().FlagLines(board.flags)
+		table.insert(lines, 1, SB().MainLine(sel))
+		sub = table.concat(lines, " ")
 	else
 		main = hint(board, sel)
-		sub = table.concat(SB().FlagLines(board.flags), " ")   -- before the round closes (§5.2)
+		local lines = SB().FlagLines(board.flags)   -- before the round closes (§5.2)
+		local outside = SB().OutsideText(board)   -- who the roster keeps out, and how to add them (M11-2)
+		if outside ~= "" then table.insert(lines, 1, outside) end
+		sub = table.concat(lines, " ")
 	end
 	card.strip.main:SetText(main)
 	card.strip.sub:SetText(sub)
@@ -915,11 +921,13 @@ end
 local function winnerChoices(board)
 	local out, seen = {}, {}
 	for _, c in ipairs(board.candidates or {}) do
-		seen[c.player] = true
-		local text = c.name
-		if c.response then text = text .. " · " .. ns.Reasons.Text("RESPONSE", c.response) end
-		text = text .. " · " .. SB().CreditsText(c.credits)
-		out[#out + 1] = { id = c.player, text = text }
+		if not c.barred then   -- outside the roster nobody would pay (M11-2)
+			seen[c.player] = true
+			local text = c.name
+			if c.response then text = text .. " · " .. ns.Reasons.Text("RESPONSE", c.response) end
+			text = text .. " · " .. SB().CreditsText(c.credits)
+			out[#out + 1] = { id = c.player, text = text }
+		end
 	end
 	for _, name in ipairs(board.pool or {}) do
 		if not seen[name] then
@@ -1088,7 +1096,8 @@ end
 
 if ns.Bus then
 	ns.Bus:On("SESSION_CHANGED", function(_, _, effects) MLSession:OnSession(effects) end, MLSession)
-	for _, ev in ipairs({ "SESSION_STARTED", "SESSION_HELD", "SESSION_VIEW", "ADDON_CHECK_CHANGED", "GUILD_KEY_CHANGED", "THEME_CHANGED" }) do
+	for _, ev in ipairs({ "SESSION_STARTED", "SESSION_HELD", "SESSION_VIEW", "ADDON_CHECK_CHANGED", "GUILD_KEY_CHANGED", "THEME_CHANGED",
+		"ROSTER_UPDATED", "LEDGER_SYNCED" }) do   -- the last two: somebody entered the roster (M11-2)
 		ns.Bus:On(ev, function()
 			if ev == "SESSION_STARTED" then MLSession.selected = nil end
 			if MLSession.root then MLSession:Refresh() end

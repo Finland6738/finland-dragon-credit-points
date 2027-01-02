@@ -4,6 +4,8 @@
 
 Questa pagina è per **ogni raider**. Quando il master looter apre il roll di un pezzo, l'addon ti mostra una finestra piccola, il **popup del pezzo**. Scegli con **tre pulsanti**, e il popup sparisce quando il round si chiude. Non devi mai scrivere `/roll` a mano.
 
+Devi anche essere nel **roster** della gilda, come main o come alt collegato a un main: vedi [Se qualcosa va storto](#se-qualcosa-va-storto). Un alt rolla con i crediti del suo main, e paga il main.
+
 Ti serve l'addon attivo: solo i raider con l'addon possono rispondere e rollare, e un `/roll` scritto da chi non ce l'ha viene messo da parte (vedi [[Controllo dell'addon|Addon-Check-it]]).
 
 ## Il popup
@@ -16,7 +18,7 @@ Dall'alto in basso:
 
 - **La riga del titolo.** *ROLL APERTO · nome del boss* (oppure *REROLL*, o *ROLL LIBERO*, vedi sotto), e a destra il **timer** in minuti e secondi. Diventa ambra negli ultimi cinque secondi e dice *In pausa* mentre il master looter mette in pausa. La crocetta nasconde la card per questo round.
 - **Il pezzo.** Icona e nome nel colore della sua qualità, e sotto lo slot, il tipo (stoffa, piastre, spada a una mano...) e l'item level. **Passa sopra l'icona o il nome** per vedere il tooltip del gioco, con il confronto con quello che indossi.
-- **Il chip del costo**, per esempio *ARMA · 2 CREDITI*: la categoria che la tabella della gilda ha dato al pezzo e quanto paghi se lo vinci con la risposta scelta (prima di rispondere, il costo pieno). *COUNCIL* vuol dire che il costo lo decide il council. Accanto, quando questo client conosce la tabella dei crediti della gilda, **i tuoi crediti e il tuo posto stimato in fila**: *I tuoi crediti 2 · fila ~3ª*. Il posto è "1 + i membri del raid con meno crediti"; è una stima, perché una parità la decide il roll.
+- **Il chip del costo**, per esempio *ARMA · 2 CREDITI*: la categoria che la tabella della gilda ha dato al pezzo e quanto paghi se lo vinci con la risposta scelta (prima di rispondere, il costo pieno). *COUNCIL* vuol dire che il costo lo decide il council. Accanto, quando questo client conosce la tabella dei crediti della gilda, **i tuoi crediti e il tuo posto stimato in fila**: *I tuoi crediti 2 · fila ~3ª*. Sono gli stessi crediti che vede il master looter; per un alt, quelli del suo main. Il posto è "1 + chi viene prima di te fra chi può rollare"; è una stima, perché una parità la decide il roll.
 - **Il badge di upgrade**, per esempio *Upgrade medio · ilvl +13*: lo calcola il tuo addon, vedi [È un upgrade?](#è-un-upgrade) sotto.
 - **La barra del timer**, che si svuota col passare del tempo, e **la riga di aiuto**.
 - **Tre pulsanti: Passo, Tira Main-spec, Tira Off-spec.** È tutto quello che scegli.
@@ -73,6 +75,9 @@ La riga di aiuto sotto la barra ti dice cosa fare ora: *Passa, oppure tira per m
 
 - *Non è stato possibile inviare la tua risposta.* L'addon non è riuscito a consegnare la risposta al canale del raid e non ha tirato nulla; premi di nuovo il pulsante.
 - *Il gioco non ha lasciato tirare all'addon: scrivi subito /roll 1-100.* La risposta è partita, ma il client ha rifiutato il roll dal pulsante; premi di nuovo il pulsante o scrivi tu il comando subito: il tuo clic ha già avvisato il master looter, quindi un roll scritto entro pochi secondi (la finestra della gilda, 10 secondi di norma) conta lo stesso.
+- *Non sei nel roster della gilda, quindi non puoi rollare.* Nessuno pagherebbe il pezzo. Chiedi a un officer di aggiungerti, o apri **Roster › Pool › Entra nel roster** (o **Collega come alt**) e aspetta l'approvazione. I pulsanti tornano appena entri, se il round è ancora aperto; se ne avevi premuto uno prima, premilo di nuovo.
+- *Sei inattivo nel roster della gilda, quindi non rolli.* Chiedi a un officer di renderti di nuovo attivo.
+- **Niente lo spiega e il tuo roll non conta.** Con la versione 1.0.5 o più vecchia il popup non può dirti che sei fuori dal roster: aggiorna l'addon, o chiedi al master looter, che vede il tuo nome.
 - **Hai ricaricato l'interfaccia o fatto login durante un roll.** L'addon del master looter ti rimanda il popup con la tua risposta com'era. L'equipaggiamento dello scontro col boss resta anche dopo il ricaricamento.
 - **Sei entrato nel raid dopo l'apertura del roll.** Vedi il popup, ma il raid di un pezzo è fissato quando si apre il suo roll: la tua risposta non conta per quel pezzo, solo dal successivo.
 

@@ -138,12 +138,30 @@ function PB.Standing(name, raid)
 	return { credits = mine.total, position = position }
 end
 
+-- The same from what the master looter said of the item (SWHO, M11-2): the credits the roll is decided with, so the popup and
+-- the master looter's window never differ; the place counts who comes before among those who may roll, by credits or by
+-- credits per night. nil when nothing was said (an older master looter) or the player is not among them.
+function PB.StandingFrom(who, name)
+	local credits = who and name and who.cr and who.cr[name]
+	if not credits then return nil end
+	local function metric(n)
+		if not who.ni then return who.cr[n] end
+		return who.cr[n] / max(who.ni[n] or 0, 1)
+	end
+	local mine, position = metric(name), 1
+	for n in pairs(who.cr) do
+		if metric(n) < mine - 1e-9 then position = position + 1 end
+	end
+	return { credits = credits, position = position }
+end
+
 ---------------------------------------------------------------------------------------------------------------------
 -- The board
 
 -- Build(view, env): env = { me, now (the local clock), draft = { key, rs } | nil (the answer just sent in the round `key`,
 -- ahead of what the session knows), rolled = function(key), dismissed = function(key), standing = function() -> { credits,
--- position }, upgrade = function(itemID) -> advice | nil (UpgradeAdvisor.For) }.
+-- position }, upgrade = function(itemID) -> advice | nil (UpgradeAdvisor.For), who = Protocol.Session:Who() | nil (M11-2: a
+-- player the roster keeps out sees the card with no button to press, and the hint OUTSIDE or INACTIVE) }.
 function PB.Build(view, env)
 	env = env or {}
 	local board = { cards = {} }
@@ -169,6 +187,9 @@ function PB.Build(view, env)
 
 	local collect = round.cl == true
 	local rolled = env.rolled and env.rolled(key) or false
+	local who, player = env.who, env.me or me()
+	if who and (who.s ~= view.s or who.i ~= index or who.r > round.r) then who = nil end
+	local barred = who and (who.no[player] and "OUTSIDE" or who.ia[player] and "INACTIVE") or nil
 
 	-- may the player roll in this round?
 	local canRoll
@@ -190,7 +211,8 @@ function PB.Build(view, env)
 	local preselect = collect and not rolled and response == nil and advice and advice.autoPass and "PASS" or nil
 
 	local hint
-	if rolled then hint = "ROLLED"
+	if barred then hint = barred
+	elseif rolled then hint = "ROLLED"
 	elseif round.k == "REROLL" then hint = "REROLL"
 	elseif round.g == "FREE_ROLL" then hint = "FREE"
 	elseif collect then
@@ -209,12 +231,13 @@ function PB.Build(view, env)
 
 	-- the three buttons (M7-5c): Pass answers; a roll button answers with its response and rolls in the same click while
 	-- the round collects the responses, and only rolls in a round that does not (a reroll, a lower tier, a free roll)
-	local canAnswer = collect and not rolled
+	if barred then canRoll, response, preselect = false, nil, nil end
+	local canAnswer = collect and not rolled and not barred
 	local buttons = { { code = "PASS", roll = false, enabled = canAnswer, selected = response == "PASS" or (response == nil
 		and preselect == "PASS") } }
 	for _, o in ipairs(offered) do
 		local enabled
-		if rolled then
+		if rolled or barred then
 			enabled = false
 		elseif canAnswer then
 			enabled = true
@@ -224,7 +247,7 @@ function PB.Build(view, env)
 		buttons[#buttons + 1] = { code = o.code, roll = true, enabled = enabled == true, selected = response == o.code }
 	end
 
-	local standing = env.standing and env.standing() or nil
+	local standing = PB.StandingFrom(who, player) or (env.standing and env.standing()) or nil
 	board.cards[1] = {
 		key = key, item = index, round = round.r, count = #view.items, itemID = item.id, category = item.ca,
 		council = item.co == true or cost == nil, cost = cost, encounter = view.e, boss = env.boss and env.boss(view.e) or nil,

@@ -36,10 +36,11 @@ Popup.CARD_GAP = 8
 Popup.TICK = 0.25   -- seconds between two redraws of the timer while the popup is on screen
 Popup.WARN_SECONDS = 5
 
--- locale-key: POPUP_HINT_CHOOSE POPUP_HINT_UNUSABLE POPUP_HINT_PASSED POPUP_HINT_LATER POPUP_HINT_ROLL POPUP_HINT_ROLLED POPUP_HINT_REROLL POPUP_HINT_FREE POPUP_HINT_TURN
+-- locale-key: POPUP_HINT_CHOOSE POPUP_HINT_UNUSABLE POPUP_HINT_PASSED POPUP_HINT_LATER POPUP_HINT_ROLL POPUP_HINT_ROLLED POPUP_HINT_REROLL POPUP_HINT_FREE POPUP_HINT_TURN POPUP_HINT_OUTSIDE POPUP_HINT_INACTIVE
 Popup.HINTS = {
 	CHOOSE = "POPUP_HINT_CHOOSE", UNUSABLE = "POPUP_HINT_UNUSABLE", PASSED = "POPUP_HINT_PASSED", LATER = "POPUP_HINT_LATER", ROLL = "POPUP_HINT_ROLL",
 	ROLLED = "POPUP_HINT_ROLLED", REROLL = "POPUP_HINT_REROLL", FREE = "POPUP_HINT_FREE", TURN = "POPUP_HINT_TURN",
+	OUTSIDE = "POPUP_HINT_OUTSIDE", INACTIVE = "POPUP_HINT_INACTIVE",   -- the roster keeps the player out (M11-2)
 }
 
 -- The words of the buttons (M7-5c): Pass is the response's own word.
@@ -527,6 +528,7 @@ local function boardEnv(self)
 		standing = function()
 			return PB.Standing(me(), PS() and PS().raid)
 		end,
+		who = PS() and PS():Who(),
 		boss = PB.BossName,
 		upgrade = function(itemID)
 			local A = ns.UpgradeAdvisor
@@ -684,8 +686,13 @@ end
 -- Events
 
 if ns.Bus then
-	ns.Bus:On("SESSION_VIEW", function(_, _, what, _, who)
+	ns.Bus:On("SESSION_VIEW", function(_, view, what, _, who)
 		if what == "RESPONSE" and who ~= me() then return end   -- other players' answers do not change this popup
+		if what == "WHO" and view and view.round and PS():Barred(view.round.i, me()) then
+			-- what was clicked before the master looter said so did not count: if an officer adds the player, they start again
+			local key = view.s .. ":" .. view.round.i .. ":" .. view.round.r
+			Popup.rolled[key], Popup.draft = nil, nil
+		end
 		Popup:Refresh()
 	end, Popup)
 	ns.Bus:On("THEME_CHANGED", function() if Popup.frame then Popup:Refresh() end end, Popup)

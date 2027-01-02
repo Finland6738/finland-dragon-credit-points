@@ -25,6 +25,8 @@ I pulsanti in alto a destra dipendono da dove sei nella season aperta:
 - **Collega come alt** quando questo personaggio è un alt: scegli il tuo main dalla lista e **Invia**. Un alt non ha crediti propri: usa quelli del main.
 - **Dichiara le spec** quando un officer ti ha aggiunto senza dichiarazione (per esempio con **Aggiungi il raid**): lo stesso modulo, e un officer la approva.
 
+**Solo chi è nel roster può rollare per il loot.** Se non ci sei, il popup del pezzo lo dice e i suoi pulsanti sono spenti. Appena un officer ti aggiunge o approva la tua richiesta puoi rollare, anche nel round aperto.
+
 Sotto i pulsanti una riga segue la tua richiesta: *in attesa di invio* (per esempio durante il blocco della chat), *inviata, in attesa di un officer*, *ricevuta da un officer, in attesa*, *approvata* o *rifiutata*. Se nessun officer era online, l'addon rimanda la richiesta una volta dopo il tuo prossimo accesso. Puoi mandare una nuova richiesta dopo 30 secondi; sostituisce quella in attesa.
 
 Una volta approvata, la dichiarazione resta fissa per la season: per cambiarla poi, chiedi a un officer.
@@ -36,6 +38,7 @@ Chi ha il permesso *gestire il roster* (gli officer, di default) vede anche:
 - La freccina su ogni riga (**Rendi raider** in su, **Metti in prova** in giù; il testo appare passando il mouse): cambia lo stato del membro. Il cambio è scritto nel registro e annotato come ogni altro.
 - **Richieste da approvare**: le dichiarazioni per entrare nel pool e i collegamenti di alt che i giocatori chiedono. **Approva** scrive il membro (con i crediti da nuovo arrivato delle regole della gilda) o il collegamento; **Rifiuta** scarta la richiesta. Il giocatore vede la decisione e la richiesta sparisce anche dalle liste degli altri officer.
 - **Aggiungi giocatore**: una lista dei personaggi del gruppo raid e della gilda che non sono nel pool (prima il raid, con la classe letta dal gioco). Scegline uno, compila MS1 (e MS2, OS, giorni, nota se li conosci), premi **Aggiungi al roster** e conferma: la finestra mostra i crediti con cui parte il giocatore (la regola dei ritardatari della gilda).
+- **Tutti e due i modi funzionano durante una serata o una sessione di loot.** Il master looter vede per nome chi nel raid è fuori dal roster; una volta aggiunto, può rollare senza rifare la sessione. Se il master looter non sei tu, riceve la tua aggiunta con la sincronizzazione fra officer, di solito in pochi secondi.
 - **Aggiungi il raid**: aggiunge in un colpo ogni membro di gilda del tuo raid che non è ancora nel pool, dopo una conferma che li elenca. Entrano **senza dichiarazione** (solo la classe), con i crediti da nuovo arrivato; poi ognuno manda **Dichiara le spec** dalla propria finestra e tu la approvi. I giocatori fuori dalla gilda non vengono mai aggiunti.
 - Sotto le richieste, la riga **Senza dichiarazione** elenca i membri che devono ancora dichiarare.
 

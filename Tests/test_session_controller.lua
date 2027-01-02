@@ -57,7 +57,7 @@ local function bench(n, guildL)
 		assert(FDCP.Season.Open(b.L, { author = ML, ts = 1, season = "S1", instances = { { id = 9001, size = 20 } } }))
 		SC():Bind(b.L, b.store)
 		-- offline there is no guild rank history: the permission gate is tested in test_permissions.lua
-		SC().Env = function(self) return { ledger = self:Ledger() } end
+		FDCP.SessionContext.Env = function(L) return { ledger = L } end
 	end
 	local slots = {}
 	for i = 1, n or #ITEMS do
@@ -341,7 +341,7 @@ describe("a /reload in the middle of a session", function()
 		RL():Reset()
 		isNil(SC().session)
 		local s = SC():Bind(b.L, saved)
-		SC().Env = function(self) return { ledger = self:Ledger() } end
+		FDCP.SessionContext.Env = function(L) return { ledger = L } end
 		truthy(s)
 		eq(s.id, id)
 		eq(s.state, "ROLLING")
@@ -534,6 +534,7 @@ describe("an award of an open night, through the controllers", function()
 			local ranks = FDCP.Permissions.DefaultTable()
 			truthy(ranks["night.run"] >= 1, "an officer writes awards in the preset (Permissions.EVENT_PERMISSION)")
 			ranks["night.run"] = 0
+			assert(FDCP.Members.Join(L, { author = GM, ts = t, season = "S1", member = full("Bryn") }, nil, gate))
 			assert(FDCP.Permissions.Change(L, { author = GM, ts = t, table = ranks, confirmed = true }, gate))
 			Mock.Advance(60)
 			b.open()

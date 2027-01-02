@@ -235,11 +235,11 @@ function CouncilWindow:BuildAwards(pane)
 				fs:SetText(itemName(r.item))
 				Theme.TextRGB(fs, itemColor(r.item))
 			end },
-		{ id = "winner", title = L["COUNCIL_COL_WINNER"], width = Widgets.NameWidth(120), sortable = false, member = function(r) return r.member end,
-			text = function(r) return short(r.member) end,
+		{ id = "winner", title = L["COUNCIL_COL_WINNER"], width = Widgets.NameWidth(120), sortable = false, member = function(r) return r.char or r.member end,
+			text = function(r) return short(r.char or r.member) end,
 			render = function(fs, r)
-				fs:SetText(short(r.member))
-				Theme.ClassText(fs, ns.RosterWindow.ClassColor(SC() and SC():ClassOf(r.member)))
+				fs:SetText(short(r.char or r.member))
+				Theme.ClassText(fs, ns.RosterWindow.ClassColor(SC() and SC():ClassOf(r.char or r.member)))
 			end },
 		{ id = "cost", title = L["COUNCIL_COL_CREDITS"], width = 80, sortable = false, align = "RIGHT", mono = true,
 			text = function(r) return num(r.cost) end },
@@ -350,7 +350,7 @@ local function voteChoices(board)
 	local p = board.proposal
 	if p and p.winner and p.target ~= "bank" and p.target ~= "disenchant" then add(p.winner, L["COUNCIL_VOTE_PROPOSED"]) end
 	for _, c in ipairs(board.candidates or {}) do
-		add(c.player, c.response and ns.Reasons.Text("RESPONSE", c.response) or nil)
+		if not c.barred then add(c.player, c.response and ns.Reasons.Text("RESPONSE", c.response) or nil) end
 	end
 	return out
 end
@@ -600,7 +600,7 @@ function CouncilWindow:OpenDialog(mode)
 	d.reasonLabel:SetText(L["ML_DLG_REASON"]:upper())
 	if mode == "void" then
 		d.title:SetText(L["COUNCIL_DLG_VOID_TITLE"])
-		d.hint:SetText(L["COUNCIL_DLG_VOID_HINT"]:format(itemName(award.item), short(award.member), SB().CreditsText(award.cost)))
+		d.hint:SetText(L["COUNCIL_DLG_VOID_HINT"]:format(itemName(award.item), short(award.char or award.member), SB().CreditsText(award.cost)))
 		d.reasons:SetChoices(reasonChoices(ns.Council.VOID_ORDER))
 		place(d.reasons, card, 24, -102); place(d.reasonLabel, card, 24, -84)
 		show(d, { "reasons", "reasonLabel" }, true)
@@ -666,7 +666,7 @@ function CouncilWindow:DialogSave()
 		local e, code = CS():Void(d.award.id, reason)
 		if not e then return fail(code) end
 		d.frame:Close()
-		self:SetMessage(L["COUNCIL_VOIDED"]:format(itemName(d.award.item), short(d.award.member)))
+		self:SetMessage(L["COUNCIL_VOIDED"]:format(itemName(d.award.item), short(d.award.char or d.award.member)))
 		self:Refresh()
 		return true
 	elseif d.mode == "adjust" then

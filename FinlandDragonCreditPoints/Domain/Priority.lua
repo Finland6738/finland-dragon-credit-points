@@ -21,7 +21,8 @@
 -- round's window when the round has `openedAt` / `closedAt`, from a character present in the raid, with the addon
 -- active (when the state says who has it and `requireAddon` is on), and from a candidate of that round. A roll marked
 -- `nb` (M7-2d: the roll listener saw no click on the popup's Roll button for it) is discarded as NOT_FROM_BUTTON and,
--- like a roll with another range, does not use the player's turn; one after the player's valid roll is a DUPLICATE.
+-- like a roll with another range, does not use the player's turn; one after the player's valid roll is a DUPLICATE. A roll
+-- with a code in `no` (M11-2: the roster kept the player out when they rolled) is discarded with that code, the same way.
 -- Every other roll is listed in `discarded` with a code.
 --
 -- Input:
@@ -191,6 +192,8 @@ function Run:ValidRolls(roundIndex, round, among)
 			self:Discard(roundIndex, player, "NOT_PRESENT")
 		elseif not hasAddon(self.state, config, player) then
 			self:Discard(roundIndex, player, "NO_ADDON")
+		elseif r.no then   -- M11-2: outside the roster, or inactive, when they rolled
+			self:Discard(roundIndex, player, r.no)
 		elseif among ~= nil and not among[player] then
 			self:Discard(roundIndex, player, "NOT_ELIGIBLE")
 		elseif seen[player] then

@@ -66,10 +66,11 @@ local function payloadOf(e)
 	return Lg().Readable(e) and Lg().Payload(e) or nil
 end
 
--- One award as the views show it.
+-- One award as the views show it: `member` paid, `char` is the alt of theirs that received the item (M11-2; nil when the
+-- main itself did).
 local function awardRow(L, e, p, nights, byId, voided)
 	local night = ns.CreditTable.NightOf(L, e, p, nights, byId)
-	return { id = e.id, season = e.season, ts = e.ts, author = e.author, item = p.item, member = p.member,
+	return { id = e.id, season = e.season, ts = e.ts, author = e.author, item = p.item, member = p.member, char = p.char,
 		target = p.target or "member", cost = p.cost or 0, response = p.response, reasons = p.reasons, flags = p.flags,
 		night = night, nightDate = night and byId[night] and byId[night].date or nil, voided = voided or nil }
 end
@@ -238,8 +239,8 @@ end
 -- Item
 
 -- An item across the ledger (opts.season = one season only): { item, drops = { award rows, canonical order }, count (valid
--- awards), seen (DROP_SEEN events naming it), owners = { { member, count } ... } (valid awards to members, the most first, then
--- the name) }. An item nobody saw or received has no drops: the answer is still a table (count 0).
+-- awards), seen (DROP_SEEN events naming it), owners = { { member, char?, count } ... } (valid awards to members, by the
+-- character that has the item, the most first, then the name) }. An item nobody saw or received has no drops: the answer is still a table (count 0).
 function History.Item(L, item, opts)
 	opts = opts or {}
 	local Lg0 = Lg()
@@ -265,15 +266,19 @@ function History.Item(L, item, opts)
 				out.drops[#out.drops + 1] = row
 				if not row.voided then
 					out.count = out.count + 1
-					if row.target == "member" and row.member then owners[row.member] = (owners[row.member] or 0) + 1 end
+					local who = row.target == "member" and (row.char or row.member)
+					if who then
+						owners[who] = owners[who] or { member = row.member, char = row.char, count = 0 }
+						owners[who].count = owners[who].count + 1
+					end
 				end
 			end
 		end
 	end
-	for member, n in pairs(owners) do out.owners[#out.owners + 1] = { member = member, count = n } end
+	for _, o in pairs(owners) do out.owners[#out.owners + 1] = o end
 	sort(out.owners, function(a, b)
 		if a.count ~= b.count then return a.count > b.count end
-		return a.member < b.member
+		return (a.char or a.member) < (b.char or b.member)
 	end)
 	return out
 end
@@ -282,7 +287,7 @@ end
 -- Loot log (M6-2)
 
 -- Everything that dropped in a season, assigned or not (docs/ANALISI.md §7), canonical order (oldest first):
---   { kind = "AWARD", id, season, ts, author, item, member?, target, cost, response, reasons, flags, night, nightDate, boss
+--   { kind = "AWARD", id, season, ts, author, item, member?, char?, target, cost, response, reasons, flags, night, nightDate, boss
 --     (the encounter the session came from), voided, intervention }
 --   { kind = "SEEN",  id, season, ts, author, item, night, nightDate, boss }   a drop nobody was awarded (DROP_SEEN)
 -- The awards are the same rows as the Nights view (awardRow); a voided award stays, marked. nil and "SEASON_UNKNOWN" for a season that does not exist.

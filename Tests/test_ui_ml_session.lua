@@ -41,7 +41,7 @@ local function bench(n, opts)
 	local b = { L = Lg().New(), store = {} }
 	assert(FDCP.Season.Open(b.L, { author = ML, ts = 1, season = "S1", instances = { { id = 9001, size = 20 } } }))
 	SC():Bind(b.L, b.store)
-	SC().Env = function(self) return { ledger = self:Ledger() } end   -- the permission gate is tested in test_permissions.lua
+	FDCP.SessionContext.Env = function(L) return { ledger = L } end   -- the permission gate is tested in test_permissions.lua
 	local slots = {}
 	for i = 1, n or #ITEMS do
 		slots[i] = { link = link(ITEMS[i].id), name = ITEMS[i].name, quality = 4, sources = { BOSS_GUID, 1 } }
@@ -614,7 +614,7 @@ describe("the board", function()
 		local saved = SC().store.session
 		SC():Reset()
 		SC():Bind(b.L, { session = saved })
-		SC().Env = function(self) return { ledger = self:Ledger() } end
+		FDCP.SessionContext.Env = function(L) return { ledger = L } end
 		W():Refresh()
 		eq(rowName(1), "Ring")
 		eq(ui().rows[1].badge.label:GetText(), L("ML_BADGE_ROLLING"):upper())
