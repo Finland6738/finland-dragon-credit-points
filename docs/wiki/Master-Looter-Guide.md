@@ -14,6 +14,17 @@ This page is for the **master looter**: the player who opens the boss's body and
 - Everybody in the raid needs the addon active: only players with the addon can answer and roll. See [[Addon Check|Addon-Check]]. The Loot tab warns you, for example **3 raid members cannot roll**, with a **Notify in /raid** button (for who may use the addon check) that writes the notice for you.
 - Everybody must be in the **roster**: a main of the open season, or an alt linked to one. Who is not **cannot roll**. Before the start, and until the round closes, the Session page names who in the raid is outside the roster or inactive in it. Add them in **Roster › Pool** with **Add a player** or **Add the raid group**; a player can also ask with **Join the roster** or **Link as alt**. Any officer can do it: the addition reaches you with the officers' sync. With an empty roster the session does not start and the window says why.
 - Open the night ([[Roster and Nights|Roster-and-Nights]]) so the kills and the awards belong to it.
+- Choose **who receives the items for the guild bank and those to disenchant** tonight ([see below](#the-bank-and-the-disenchanter)).
+
+## The bank and the disenchanter
+
+At the top right of **Loot › Session** there are two buttons, **Bank** and **Disenchanter**, with who receives those items tonight. Only the master looter has them, in a raid, also before the first boss and while a session is open.
+
+- **Choose.** Click a button and pick a character. The list has who is in the raid, you too; they need not be in the roster, because nobody pays. **Nobody** takes the choice off.
+- **Each night starts with nobody chosen.** The list offers last time's choice first, if it is in the raid, but you choose. The choice stays after a `/reload`. Another master looter chooses again on their own client.
+- **While nobody is chosen** the bank and disenchant are off in **Modify** and in **Reject**: click one and the window says where to choose. An item the rules send there waits, also with the automatic award: choose somebody, or give the item to a player with **Modify**.
+- **Once somebody is chosen** the item goes to them at no cost, by master loot or by trade like any other, and the line in `/raid` has their name. If you change the choice, a proposal still open follows it; an item already confirmed stays with who received it.
+- **If they leave the raid** the chat tells you and the button says *away*. Until they are back, or you choose somebody else, it counts as nobody chosen.
 
 ## A boss, step by step
 
@@ -73,7 +84,7 @@ Everything the addon writes in `/raid` is written in the **guild language** the 
 
 - **When you press Start the session**, one line per item: the item's link, its **category** and its **cost**, for example *[Ring of Embers]: Jewelry, 1 credit.* The category is announced **before** the first roll opens. An item whose cost the council sets says so (*cost set by the council*).
 - **If you correct an item after the start**, a line says *Correction: [item] is now Weapon, 2 credits.*
-- **When you confirm an award**, one line with the item, the winner, the cost and **why**, composed by the addon from the reason codes, for example *[Ring of Embers]: Bryn, 1 credit. Same credits as the others, highest roll.* An item that goes to the guild bank or is disenchanted says so instead of a winner.
+- **When you confirm an award**, one line with the item, the winner, the cost and **why**, composed by the addon from the reason codes, for example *[Ring of Embers]: Bryn, 1 credit. Same credits as the others, highest roll.* An item that goes to the guild bank or is disenchanted says so, with who receives it: *[Mantle of Embers]: to the guild bank (Corin).*
 - Every line starts with **[FDCP]**, is at most 255 characters (a longer text is split, an item link is never cut) and is written in the guild language. Nothing is written outside a raid group: the popups and your window carry the same news.
 
 **When it writes.** Never while a boss fight is going on: the lines wait in a queue and go out as soon as the fight is over and the game's chat accepts them (a chat lockdown also makes them wait), a few per second, in order. If the game refuses a line five times in a row the queue is emptied. A raider's popup and the window show everything whether or not the lines go out.
@@ -150,7 +161,7 @@ Without a reason nothing is written. Cancelling and correcting credits need the 
 
 Press **Modify** on a proposal. A card opens with:
 
-- **New winner**: the candidates first (with their answer and credits), then the rest of the raid that is in the roster (for the others nobody would pay), then **To the guild bank** and **To be disenchanted**. A new winner pays the cost of their own answer, or the full cost if they did not answer.
+- **New winner**: the candidates first (with their answer and credits), then the rest of the raid that is in the roster (for the others nobody would pay), then **To the guild bank** and **To be disenchanted**, with who receives them tonight: they are off while [nobody is chosen](#the-bank-and-the-disenchanter), and cost nothing whatever you write as the cost. A new winner pays the cost of their own answer, or the full cost if they did not answer.
 - **Cost in credits**: change it if the winner should pay something else.
 - **Reason (required)**: one of the list, never free text:
 
@@ -175,7 +186,7 @@ While you choose, the card shows the proposal that would result and **how it dep
 | Put the item back: reopen it later | It goes back to waiting, marked *On hold*; you open its roll when you want (select it and press **Open the roll**). Automatic advance does not reopen it. |
 | Reopen the roll now | A fresh roll opens at once. |
 | Go on to the next tier | The tiers up to the proposal's are skipped (for example main-spec finished, go to off-spec). |
-| Send it to the guild bank / Disenchant it | A new proposal for the bank character or the disenchanter. |
+| Send it to the guild bank / Disenchant it | A new proposal for who you chose tonight, at no cost. Off while [nobody is chosen](#the-bank-and-the-disenchanter). |
 
 The next proposal carries the note *This is a new proposal after a rejection.*
 

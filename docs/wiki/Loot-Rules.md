@@ -56,14 +56,16 @@ A BoE is rolled like any item: same category, same cost. Whoever takes it as **m
 
 | Fallback | What happens |
 |---|---|
-| **bank** (preset) | It goes to the **guild bank**: the bank character chosen in the rules receives it, **at no cost**. The log marks it *to the guild bank*. |
+| **bank** (preset) | It goes to the **guild bank**: who the master looter chose for the bank tonight receives it, **at no cost**. The log marks it *to the guild bank*. |
 | **offspec** | The off-spec tier rolls for it, as for any item, at the off-spec cost. |
-| **disenchant** | The disenchanter chosen in the rules receives it, at no cost. |
+| **disenchant** | Who the master looter chose to disenchant tonight receives it, at no cost. |
 | **freeroll** | A free roll among the raid; the winner pays the rules' free roll cost (0 in the preset). |
 
-An item for the bank **never costs credits to anybody**, also when the master looter sends a proposal to the bank or gives the bank's item to a raider to hold. If the rules name no bank character, the proposal has no winner and the master looter chooses who receives it. An item that binds on pickup never takes this fallback.
+An item for the bank **never costs credits to anybody**, also when the master looter sends a proposal to the bank and whoever receives it is a raider. The same holds for an item to disenchant.
 
-**The gold of the sale.** When the bank sells the item, an officer records the price with `/fdcp bank sold <n> <price>` (gold like `120` or `12.5`, or coins like `12g 30s 5c`): the sale goes in the log and nobody's credits change. Recording it again corrects the price; if the award to the bank is cancelled, its sale no longer counts. `/fdcp bank` shows the fallback in force, the bank character, the season's bank items with their price and the total (see [[Commands|Commands]]).
+**Who receives them** is not in the rules: the master looter chooses the two characters each night, among who is in the raid, at the top of **Loot › Session** (see [[Master Looter Guide|Master-Looter-Guide]]). While nobody is chosen, the proposal has no winner and waits, also with the automatic award: the item is never given to somebody else by itself, and it is not lost. An item that binds on pickup never takes this fallback.
+
+**The gold of the sale.** When the bank sells the item, an officer records the price with `/fdcp bank sold <n> <price>` (gold like `120` or `12.5`, or coins like `12g 30s 5c`): the sale goes in the log and nobody's credits change. Recording it again corrects the price; if the award to the bank is cancelled, its sale no longer counts. `/fdcp bank` shows the fallback in force, who receives the bank's items tonight (known only to the master looter's addon), the season's bank items with their price and the total (see [[Commands|Commands]]).
 
 ## Legendaries
 
@@ -209,8 +211,8 @@ The engine never writes sentences: it records short codes, and the addon turns t
 | `DISCARDED_ROLLS` | Some rolls were discarded: check the list. |
 | `CHEAT` | Possible roll cheating: check the evidence before penalizing. |
 | `COST_BY_COUNCIL` | The council sets the cost. |
-| `NO_BANK_CHARACTER` | No bank character is set: choose who receives it. |
-| `NO_DISENCHANTER` | No disenchanter is set: choose who receives it. |
+| `NO_BANK_CHARACTER` | Nobody in the raid is chosen for the guild bank tonight: the master looter chooses at the top of Loot > Session, or gives the item to a player. |
+| `NO_DISENCHANTER` | Nobody in the raid is chosen to disenchant tonight: the master looter chooses at the top of Loot > Session, or gives the item to a player. |
 | `TIE_UNRESOLVED` | A tie the rules cannot break: the master looter decides. |
 | `REROLL_LIMIT` | Too many rerolls in a row: the master looter decides. |
 | `FREE_ROLL_EMPTY` | Nobody rolled in the free roll. |
@@ -343,6 +345,8 @@ The addon reads ranks from the guild roster, by their position, never by their n
 | `NO_ROUND_OPEN` | No round is open. |
 | `NO_TIER` | The proposal has no tier to go on from. |
 | `NO_WINNER` | There is no winner yet. |
+| `NO_BANK_CHARACTER` | Nobody is chosen for the guild bank tonight: use the Bank button at the top of Loot > Session. |
+| `NO_DISENCHANTER` | Nobody is chosen to disenchant tonight: use the Disenchanter button at the top of Loot > Session. |
 | `NO_COST` | The cost is not set yet. |
 | `NO_LEDGER` | There is no ledger to write to. |
 | `VOTE_OPEN` | The council's vote is still open. |

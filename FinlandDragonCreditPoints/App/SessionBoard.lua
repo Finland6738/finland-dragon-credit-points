@@ -467,7 +467,7 @@ local function hostCandidates(s, item, proposal, env, byPlayer)
 		local upOS = verdicts and verdicts.o and U and U.Unpack(verdicts.o) or nil
 		local row = { player = p, name = short(p), class = env.classOf and env.classOf(p) or nil,
 			credits = item.credits[p] or 0, response = response, tier = response and tiers[response] or nil,
-			roll = rollOf(item, p, rollMin, rollMax), proposed = proposal ~= nil and proposal.winner == p,
+			roll = rollOf(item, p, rollMin, rollMax), proposed = proposal ~= nil and proposal.target == "member" and proposal.winner == p,
 			inRound = among == nil or among[p] == true, upgradeMS = upMS, upgradeOS = upOS,
 			upgrade = response == "OS" and (upOS or upMS) or upMS,
 			equipped = item.equipped and item.equipped[p] or nil, flags = byPlayer and byPlayer[p] or nil }
@@ -622,7 +622,7 @@ local function viewCandidates(v, env, sel, b)
 	local p = b.proposal
 	local decided = p ~= nil
 	local raw = ns.Flags.Evaluate({ responses = responses, verdicts = verdicts, gear = gear, main = decided and main or {},
-		head = decided and p.winner or nil, decided = decided }, env.upgrade, env.council)
+		head = decided and p.target == "member" and p.winner or nil, decided = decided }, env.upgrade, env.council)
 	local flags = withVerdicts(raw, function(name)
 		local vd = verdicts[name]
 		return vd and U and U.Unpack(vd.m) or nil
@@ -636,7 +636,7 @@ local function viewCandidates(v, env, sel, b)
 			local upOS = vd and vd.o and U and U.Unpack(vd.o) or nil
 			rows[#rows + 1] = { player = name, name = short(name), class = env.classOf and env.classOf(name) or nil,
 				response = a.rs, tier = tiers[a.rs],
-				proposed = p ~= nil and p.winner == name, inRound = true, upgradeMS = upMS, upgradeOS = upOS,
+				proposed = p ~= nil and p.target == "member" and p.winner == name, inRound = true, upgradeMS = upMS, upgradeOS = upOS,
 				upgrade = a.rs == "OS" and (upOS or upMS) or upMS, equipped = a.eq, flags = byPlayer[name] }
 		end
 	end
@@ -702,14 +702,15 @@ function SB.Build(view, env, selected)
 end
 
 -- The proposal a modification would give, as a board proposal (the dialog's live difference); nil and a code when the
--- state machine would refuse it. Of `env` (App/SessionContext.lua) only the roster is used: nothing can be written here.
+-- state machine would refuse it. Of `env` (App/SessionContext.lua) only the roster and the receivers of the night are used:
+-- nothing can be written here.
 function SB.Preview(session, change, now, by, env)
 	local FSM = ns.SessionFSM
 	local copy = FSM.Copy(session)
 	local input = {}
 	for k, v in pairs(change) do input[k] = v end
 	input.type, input.ts, input.by = "MODIFY", now, by or session.ml
-	local ok, code = FSM.Step(copy, input, { roster = env and env.roster })
+	local ok, code = FSM.Step(copy, input, { roster = env and env.roster, receivers = env and env.receivers })
 	if not ok then return nil, code end
 	local item = copy.items[copy.active]
 	return hostProposal(item, now)

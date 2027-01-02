@@ -47,6 +47,12 @@
 -- the character (item.award.member): the delivery and the announcements follow it. Without env.roster (a session that has
 -- no guild ledger) nobody is outside and the winner pays.
 --
+-- The guild bank and the disenchanter (M11-3): env.receivers (App/SessionContext.lua) = { bank = name | nil, disenchant = name
+-- | nil }, the characters the master looter chose for the night, when they are in the raid. They receive the item at no cost.
+-- With nobody set an item never goes to somebody else: MODIFY and REJECT to that target are refused (NO_BANK_CHARACTER,
+-- NO_DISENCHANTER) and a fallback proposal has no winner, a flag with that code, and waits, also in awardMode "auto". An open
+-- proposal follows the choice at every input (follow); an awarded item keeps whom it was given to.
+--
 -- Legendary chain pieces (§3.7, M5-6): LOOT_OPENED marks an item that is a piece of an open project (env.legendary =
 -- Domain/Legendary.lua Pieces) unless legendary.mode is "roll"; it costs legendary.chainPieceCost for every response.
 -- When its turn comes (OPEN_ROLL) no round opens: the proposal names the project's receiver (Legendary.Recipient: the
@@ -312,8 +318,15 @@ local function priorityConfig(s, item)
 	return config
 end
 
-local function evaluate(s, item)
+local function receiversOf(env)
+	local r = env.receivers
+	if type(r) == "function" then r = r() end
+	return r
+end
+
+local function evaluate(s, item, env)
 	return Priority().Evaluate({
+		receivers = receiversOf(env),
 		responses = item.responses, rounds = item.rounds, credits = item.credits, nights = item.nights,
 		present = item.present, addon = item.addon, boe = item.boe, costs = item.costs,
 	}, priorityConfig(s, item))
@@ -474,9 +487,10 @@ function FSM.Flags(s, index)
 		end
 	end
 	local decided = type(item.rule) == "table"
+	local head = decided and item.rule.kind ~= "BANK" and item.rule.kind ~= "DISENCHANT" and item.rule.winner or nil
 	return ns.Flags.Evaluate({ responses = item.responses, verdicts = item.verdicts or {}, gear = item.gear, main = main,
 		players = players,
-		credits = item.credits, rolls = rolls, head = decided and item.rule.winner or nil, decided = decided },
+		credits = item.credits, rolls = rolls, head = head, decided = decided },
 		nil, councilRules(s))
 end
 
@@ -493,6 +507,65 @@ local function ready(p)
 end
 FSM.Ready = ready
 
+local function targetOf(p)
+	if p.target then return p.target end
+	if p.kind == "BANK" then return "bank" end
+	if p.kind == "DISENCHANT" then return "disenchant" end
+	return "member"
+end
+
+-- The player a vote agrees with: the proposal's winner, or nobody for an item that goes to the bank or to disenchant.
+local function standing(p)
+	return targetOf(p) == "member" and p.winner or nil
+end
+
+-- Starts the wait of an "auto" award, when the proposal needs nobody.
+local function armAuto(s, item, now)
+	local session = sessionRules(s)
+	item.autoAt, item.autoRemaining = nil, nil
+	if session.awardMode ~= "auto" or item.intervention or not ready(item.proposal) or voteDecides(s, item) then return end
+	for _, choice in pairs(item.votes or {}) do
+		if choice ~= standing(item.proposal) then item.autoHeld = "VOTE"; return end
+	end
+	local wait = type(session.interventionSeconds) == "number" and session.interventionSeconds or 0
+	if s.paused then item.autoRemaining = wait else item.autoAt = now + wait end
+end
+
+-- The flags without the codes of a missing receiver, and with the one of `target` when nobody is set for it.
+local function receiverFlags(flags, target, who)
+	local out = {}
+	for _, f in ipairs(flags) do
+		if f ~= "NO_BANK_CHARACTER" and f ~= "NO_DISENCHANTER" then out[#out + 1] = f end
+	end
+	if who == nil then out[#out + 1] = Priority().NO_RECEIVER[target] end
+	return out
+end
+
+-- The open proposal to the bank or to disenchant goes to who is set now: the master looter chose somebody else, or the
+-- character left the raid or is back (M11-3).
+local function follow(s, now, env)
+	local item = s.state == "PROPOSAL" and current(s)
+	if not item then return end
+	local p, rule = item.proposal, item.rule
+	local target, ruleTarget = targetOf(p), targetOf(rule)
+	if target == "member" and ruleTarget == "member" then return end
+	local receivers = receiversOf(env)
+	if ruleTarget ~= "member" then rule.winner = Priority().Receiver(receivers, ruleTarget) end
+	if target == "member" then return end
+	local who = Priority().Receiver(receivers, target)
+	if who == p.winner then return end
+	p.winner, p.cost, p.flags = who, 0, receiverFlags(p.flags, target, who)
+	armAuto(s, item, now)
+	item.unsent = true   -- like admit: a refused input gives no effects, the next accepted one tells the raid
+end
+
+local function tellFollowed(s, effects)
+	local item = s.state == "PROPOSAL" and current(s)
+	if not item or not item.unsent then return end
+	item.unsent = nil
+	fx(effects, { type = "PROPOSAL", item = s.active, autoAt = item.autoAt, modified = item.intervention and true or nil })
+end
+
 function setProposal(s, index, proposal, now, effects)
 	local item = s.items[index]
 	proposal = copy(proposal)
@@ -507,15 +580,10 @@ function setProposal(s, index, proposal, now, effects)
 	for _, code in ipairs(ns.Flags.Codes(item.flagged)) do proposal.flags[#proposal.flags + 1] = code end
 	if #item.flagged == 0 then item.flagged = nil end
 	item.intervention, item.votes, item.voteClosed, item.vote = nil, nil, nil, nil
-	item.autoAt, item.autoRemaining = nil, nil
+	item.autoHeld, item.unsent = nil, nil
 	item.state = "PROPOSAL"
 	s.state = "PROPOSAL"
-	local session = sessionRules(s)
-	if session.awardMode == "auto" and ready(proposal) and not voteDecides(s, item) then
-		local wait = type(session.interventionSeconds) == "number" and session.interventionSeconds or 0
-		if s.paused then item.autoRemaining = wait else item.autoAt = now + wait end
-	end
-	item.autoHeld = nil
+	armAuto(s, item, now)
 	if votesOn(s, item) then item.votes = {} end
 	fx(effects, { type = "PROPOSAL", item = index, autoAt = item.autoAt })
 end
@@ -537,7 +605,7 @@ end
 
 -- Closes the open round and computes. The first round of an item becomes Priority's first round only when Priority
 -- asks for that tier first; otherwise (nobody of that tier can roll) its rolls are dropped, with the code TIER_EMPTY.
-local function closeRound(s, index, now, effects)
+local function closeRound(s, index, now, env, effects)
 	local item = s.items[index]
 	local round = item.round
 	item.round = nil
@@ -547,16 +615,16 @@ local function closeRound(s, index, now, effects)
 	local res
 	if round.collect then
 		round.collect = nil
-		res = evaluate(s, item)
+		res = evaluate(s, item, env)
 		if res.status ~= "PROPOSAL" and res.stage == "TIER" and res.tier == round.tier then
 			item.rounds[#item.rounds + 1] = round
-			res = evaluate(s, item)
+			res = evaluate(s, item, env)
 		else
 			item.dropped = { rolls = round.rolls, code = "TIER_EMPTY" }
 		end
 	else
 		item.rounds[#item.rounds + 1] = round
-		res = evaluate(s, item)
+		res = evaluate(s, item, env)
 	end
 	applyResult(s, index, res, now, effects)
 end
@@ -570,18 +638,11 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- The award
 
-local function targetOf(p)
-	if p.target then return p.target end
-	if p.kind == "BANK" then return "bank" end
-	if p.kind == "DISENCHANT" then return "disenchant" end
-	return "member"
-end
-
 -- Writes ITEM_AWARDED and assigns the item. Returns true, or nil and a code (nothing changed).
 local function confirm(s, index, now, env, effects, auto)
 	local item = s.items[index]
 	local p = item.proposal
-	if p.winner == nil then return nil, "NO_WINNER" end
+	if p.winner == nil then return nil, Priority().NO_RECEIVER[targetOf(p)] or "NO_WINNER" end
 	if p.cost == nil then return nil, "NO_COST" end
 	if not env.ledger then return nil, "NO_LEDGER" end
 	-- who pays (M11-2): the main of the character that won
@@ -643,7 +704,7 @@ local function confirm(s, index, now, env, effects, auto)
 		end
 	end
 	item.state = "ASSIGNED"
-	item.autoAt, item.autoRemaining = nil, nil
+	item.autoAt, item.autoRemaining, item.unsent = nil, nil, nil
 	s.active = nil
 	s.state = "ANNOUNCING"
 	log(s, { ts = now, type = auto and "AUTO_CONFIRM" or "CONFIRM", by = s.ml, item = index, event = e.id })
@@ -661,40 +722,34 @@ local function costFor(s, item, player)
 	return item.costs[fullCostResponse(s)], nil
 end
 
--- Changes the proposal (the ML, or the council's vote): returns true, or nil and a code.
-local function modify(s, index, by, now, change, effects)
+-- Changes the proposal (the ML, or the council's vote): returns true, or nil and a code. A winner is a player who pays; the
+-- bank and the disenchanter are the characters of the night, at no cost whatever `change.cost` says (M11-3).
+local function modify(s, index, by, now, change, env, effects)
 	local item = s.items[index]
 	local p = item.proposal
 	local winner, cost, target = p.winner, p.cost, targetOf(p)
 	local response, tier, roll, reasons = p.response, p.tier, p.roll, copy(p.reasons)
-	local winnerChanged = change.winner ~= nil and change.winner ~= p.winner
-	if winnerChanged or (change.target ~= nil and change.target ~= target) then
-		target = change.target or "member"
-		winner = change.winner
-		if winner == nil and target ~= "member" then
-			local cfg = priorityRules(s)
-			winner = target == "bank" and cfg.bankCharacter or cfg.disenchanter
-			if type(winner) ~= "string" or winner == "" then winner = nil end
-		end
-		if winner == nil then winner = p.winner end
-		winnerChanged = winner ~= p.winner
-		if target == "member" and winner ~= nil then
+	local goal = change.target or (change.winner ~= nil and "member") or target
+	local winnerChanged = goal ~= target or (change.winner ~= nil and change.winner ~= p.winner)
+	if winnerChanged then
+		target = goal
+		if target == "member" then
+			winner = change.winner
+			if winner == nil then return nil, "NO_WINNER" end
 			local code = barred(item, winner)
 			if code then return nil, code end
-		end
-		if target == "member" then
 			cost, response = costFor(s, item, winner)
 			tier = response and responseTiers(s)[response] or nil
 		else
-			cost, response, tier = 0, nil, nil
+			winner, response, tier = Priority().Receiver(receiversOf(env), target), nil, nil
 		end
 		roll, reasons = nil, { "ML_CHOICE" }
 	end
-	if change.cost ~= nil then cost = change.cost end
-	if winner == nil then return nil, "NO_WINNER" end
+	if target ~= "member" then cost = 0 elseif change.cost ~= nil then cost = change.cost end
+	if winner == nil then return nil, Priority().NO_RECEIVER[target] or "NO_WINNER" end
 
 	local flags = {}
-	for _, f in ipairs(p.flags) do
+	for _, f in ipairs(receiverFlags(p.flags, target, winner)) do
 		if f ~= "OUT_OF_ORDER" and f ~= "COST_CHANGED" and f ~= "ML_DECIDED" then flags[#flags + 1] = f end
 	end
 	local rule = item.rule
@@ -709,11 +764,11 @@ local function modify(s, index, by, now, change, effects)
 	elseif winnerChanged or kind ~= "AWARD" then kind = "AWARD" end
 	item.proposal = {
 		kind = kind, target = target, winner = winner, cost = cost, response = response, tier = tier, roll = roll,
-		reroll = not winnerChanged and p.reroll or nil, credits = item.credits[winner] or 0,
+		reroll = not winnerChanged and p.reroll or nil, credits = target == "member" and (item.credits[winner] or 0) or nil,
 		rivals = copy(p.rivals), reasons = reasons, flags = flags,
 	}
 	item.intervention = { by = by, ts = now, reason = change.reason }
-	item.autoAt, item.autoRemaining = nil, nil
+	item.autoAt, item.autoRemaining, item.unsent = nil, nil, nil
 	if item.votes then item.voteClosed = true end
 	fx(effects, { type = "PROPOSAL", item = index, modified = true })
 	return true
@@ -739,7 +794,7 @@ local function settle(s, now, env, effects)
 			local expired = round.deadline ~= nil and now >= round.deadline
 			if auto and (expired or allRolled(s, item)) then
 				log(s, { ts = now, type = "AUTO_CLOSE", item = s.active, code = expired and "TIMER" or "ALL_ROLLED" })
-				closeRound(s, s.active, now, effects)
+				closeRound(s, s.active, now, env, effects)
 			else
 				if expired and not round.expired then
 					round.expired = true
@@ -977,7 +1032,7 @@ end
 -- CLOSE_ROUND: the ML closes the open round now.
 function H.CLOSE_ROUND(s, input, env, effects)
 	if s.state ~= "ROLLING" then return nil, "BAD_STATE" end
-	closeRound(s, s.active, input.ts, effects)
+	closeRound(s, s.active, input.ts, env, effects)
 	return true
 end
 
@@ -997,7 +1052,8 @@ function H.CONFIRM(s, input, env, effects)
 end
 
 -- REJECT{then?, reason?}: no charge; the item goes back: PENDING (the ML reopens it later; the default), REOPEN (a
--- fresh roll now), NEXT_TIER (the tiers up to the proposal's are skipped), BANK or DISENCHANT (the fallback).
+-- fresh roll now), NEXT_TIER (the tiers up to the proposal's are skipped), BANK or DISENCHANT (the fallback; refused with
+-- NO_BANK_CHARACTER or NO_DISENCHANTER while nobody is set for the night).
 function H.REJECT(s, input, env, effects)
 	if s.state ~= "PROPOSAL" then return nil, "BAD_STATE" end
 	local thenWhat = input["then"] or "PENDING"
@@ -1006,6 +1062,11 @@ function H.REJECT(s, input, env, effects)
 	local index, item = s.active, current(s)
 	local p = item.proposal
 	if thenWhat == "NEXT_TIER" and type(p.tier) ~= "number" then return nil, "NO_TIER" end
+	local target, who = targetOf({ kind = thenWhat }), nil
+	if target ~= "member" then
+		who = Priority().Receiver(receiversOf(env), target)
+		if who == nil then return nil, Priority().NO_RECEIVER[target] end
+	end
 	item.rejected = item.rejected or {}
 	item.rejected[#item.rejected + 1] = { ts = input.ts, winner = p.winner, cost = p.cost, kind = p.kind,
 		["then"] = thenWhat, reason = input.reason }
@@ -1025,22 +1086,18 @@ function H.REJECT(s, input, env, effects)
 			if t <= p.tier then item.skipTiers[t] = true end
 		end
 		item.rounds, item.proposal, item.rule = {}, nil, nil
-		applyResult(s, index, evaluate(s, item), now, effects)
+		applyResult(s, index, evaluate(s, item, env), now, effects)
 	else
-		local cfg = priorityRules(s)
-		local who = thenWhat == "BANK" and cfg.bankCharacter or cfg.disenchanter
-		if type(who) ~= "string" or who == "" then who = nil end
-		local flags = {}
-		if who == nil then flags[1] = thenWhat == "BANK" and "NO_BANK_CHARACTER" or "NO_DISENCHANTER" end
 		setProposal(s, index, {
 			kind = thenWhat, winner = who, cost = 0,
-			reasons = { thenWhat == "BANK" and "REJECTED_TO_BANK" or "REJECTED_TO_DISENCHANT" }, flags = flags,
+			reasons = { thenWhat == "BANK" and "REJECTED_TO_BANK" or "REJECTED_TO_DISENCHANT" }, flags = {},
 		}, now, effects)
 	end
 	return true
 end
 
--- MODIFY{winner?, cost?, target?, reason}: the ML changes the winner and/or the cost; the reason code is mandatory.
+-- MODIFY{winner?, cost?, target?, reason}: the ML changes the winner and/or the cost; the reason code is mandatory. `target`
+-- "bank" or "disenchant" takes no winner: it is the character of the night (M11-3).
 -- A new winner pays the cost of their own response, or the full cost without one, unless `cost` is given. The
 -- proposal is flagged against the rule: OUT_OF_ORDER (another winner than the rule's), COST_CHANGED, ML_DECIDED (the
 -- rule had no winner or no cost). It stays a proposal: the ML confirms it.
@@ -1052,8 +1109,9 @@ function H.MODIFY(s, input, env, effects)
 	if input.target ~= nil and input.target ~= "member" and input.target ~= "bank" and input.target ~= "disenchant" then
 		return nil, "target"
 	end
+	if input.winner ~= nil and input.target ~= nil and input.target ~= "member" then return nil, "winner" end
 	if input.winner == nil and input.cost == nil and input.target == nil then return nil, "NOTHING_CHANGED" end
-	return modify(s, s.active, input.by, input.ts, input, effects)
+	return modify(s, s.active, input.by, input.ts, input, env, effects)
 end
 
 -- VOTE{by, choice}: a council member's vote on the open proposal (awardMode "council", or the rules' council.vote: M5-5).
@@ -1076,7 +1134,7 @@ function H.VOTE(s, input, env, effects)
 	item.votes = item.votes or {}
 	item.votes[input.by] = input.choice
 	fx(effects, { type = "VOTED", item = s.active, by = input.by, choice = input.choice })
-	if (item.autoAt or item.autoRemaining) and input.choice ~= item.proposal.winner then
+	if (item.autoAt or item.autoRemaining) and input.choice ~= standing(item.proposal) then
 		item.autoAt, item.autoRemaining, item.autoHeld = nil, nil, "VOTE"
 		fx(effects, { type = "AUTO_HELD", item = s.active, code = "VOTE" })
 	end
@@ -1101,8 +1159,8 @@ function H.CLOSE_VOTE(s, input, env, effects)
 	if best == nil then return nil, "NO_VOTES" end
 	if tie then return nil, "VOTE_TIE" end
 	item.vote = { winner = best, tally = tally }
-	if best ~= item.proposal.winner then
-		local ok, code = modify(s, s.active, input.by, input.ts, { winner = best, reason = "COUNCIL_VOTE" }, effects)
+	if best ~= standing(item.proposal) then
+		local ok, code = modify(s, s.active, input.by, input.ts, { winner = best, reason = "COUNCIL_VOTE" }, env, effects)
 		if not ok then return nil, code end
 	end
 	item.voteClosed = true
@@ -1159,8 +1217,8 @@ FSM.DELIVERY_STATUSES = { PENDING = true, GIVEN = true }
 -- How a delivery was seen to end: the loot message of the winner, a completed trade, or the master looter's own word.
 FSM.DELIVERED_VIA = { LOOT = true, TRADE = true, MANUAL = true }
 
--- Who must receive the item of `index`: the winner, or the master looter for an item that goes to a bank or
--- disenchant character nobody is set for (`award.member` is nil then). Nil for an item not awarded.
+-- Who must receive the item of `index`: the winner, or the character of the night the bank's item was given to. An award of an
+-- older version may name nobody: the master looter then. Nil for an item not awarded.
 function FSM.Recipient(s, index)
 	local item = type(s) == "table" and type(s.items) == "table" and s.items[index] or nil
 	if type(item) ~= "table" or type(item.award) ~= "table" then return nil end
@@ -1262,7 +1320,8 @@ function FSM.Restore(t)
 end
 
 -- Applies one input, then the automatic phases. input = { type, ts, by?, ... } (see the handlers); env = { ledger,
--- opts (the trust gate of Ledger.Append), roster? (App/SessionContext.lua: a table, or a function that gives it), credits?
+-- opts (the trust gate of Ledger.Append), roster? (App/SessionContext.lua: a table, or a function that gives it),
+-- receivers? (the same: { bank, disenchant }, M11-3), credits?
 -- ({[member] = n}, without a roster; default: the ledger's credits of the season), nights?, stamp? }: stamp(season) gives the time and the open night of an award (the server's time, App/LedgerWriter.lua;
 -- without it the input's `ts`, which is the clock of the timers, and no night). Returns true, nil, effects; or nil,
 -- code, {} (nothing changed): "READ_ONLY", "UNKNOWN_INPUT", "ts",
@@ -1278,9 +1337,11 @@ function FSM.Step(s, input, env)
 	env = type(env) == "table" and env or {}
 	local effects = {}
 	admit(s, env)
+	follow(s, input.ts, env)
 	local ok, code = H[input.type](s, input, env, effects)
 	if not ok then return nil, code, {} end
 	tellAdmitted(s, effects)
+	tellFollowed(s, effects)
 	if not QUIET[input.type] then
 		log(s, { ts = input.ts, type = input.type, by = input.by, item = input.index or s.active })
 	end

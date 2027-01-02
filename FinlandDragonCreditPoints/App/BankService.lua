@@ -9,7 +9,8 @@
 --   BS:RecordSale(ref, copper) BANK_ITEM_SOLD{ref, copper}
 --
 -- The command `/fdcp bank` is the interface (the council window of M5-8 does not cover the bank): the fallback in force and the bank
--- character, the bank items with their price, and `sold <n> <price>`. Its words are locale keys.
+-- character this client's master looter chose for the night (App/NightReceivers.lua, M11-3), the bank items with their price,
+-- and `sold <n> <price>`. Its words are locale keys.
 -- Bus events: "BANK_CHANGED"(event) after a sale was recorded.
 -- Not verified in the real client: the command's output in the chat.
 local ADDON_NAME, ns = ...
@@ -86,8 +87,8 @@ local function rulesLines()
 	local rules = BS:Rules()
 	local mode = rules.boeFallback or "bank"
 	say(L()["BANK_FALLBACK"]:format(L()["BANK_FALLBACK_" .. tostring(mode):upper()]))
-	local bank = rules.bankCharacter
-	if type(bank) == "string" and bank ~= "" then
+	local bank = ns.NightReceivers:Names().bank
+	if bank then
 		say(L()["BANK_CHARACTER"]:format(short(bank)))
 	else
 		say(L()["BANK_NO_CHARACTER"])

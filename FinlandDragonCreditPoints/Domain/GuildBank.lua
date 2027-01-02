@@ -2,7 +2,7 @@
 -- it never calls the game and never writes a sentence (codes and numbers only).
 --
 -- A BoE nobody asks for as main-spec follows `priority.boeFallback` (Domain/Priority.lua): `bank` (the preset) proposes
--- it to `priority.bankCharacter` at cost 0; the master looter's CONFIRM writes ITEM_AWARDED{target = "bank", member =
+-- it to the bank character of the night (the master looter's choice, M11-3) at cost 0; the master looter's CONFIRM writes ITEM_AWARDED{target = "bank", member =
 -- the bank character, cost = 0} (Domain/SessionFSM.lua) and the delivery of M4-7 gives it to that character. The
 -- ledger never charges credits for a target other than "member" (Ledger.TARGETS), so a bank award moves nobody's
 -- credits. The same happens to any item the master looter sends to the bank (REJECT then BANK, MODIFY to the bank).

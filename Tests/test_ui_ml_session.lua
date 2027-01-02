@@ -41,7 +41,9 @@ local function bench(n, opts)
 	local b = { L = Lg().New(), store = {} }
 	assert(FDCP.Season.Open(b.L, { author = ML, ts = 1, season = "S1", instances = { { id = 9001, size = 20 } } }))
 	SC():Bind(b.L, b.store)
-	FDCP.SessionContext.Env = function(L) return { ledger = L } end   -- the permission gate is tested in test_permissions.lua
+	local receivers = { bank = full("Corin") }   -- who receives the bank's items tonight: test_night_receivers.lua
+	FDCP.NightReceivers.Names = function() return receivers end
+	FDCP.SessionContext.Env = function(L) return { ledger = L, receivers = receivers } end   -- the permission gate is tested in test_permissions.lua
 	local slots = {}
 	for i = 1, n or #ITEMS do
 		slots[i] = { link = link(ITEMS[i].id), name = ITEMS[i].name, quality = 4, sources = { BOSS_GUID, 1 } }
@@ -355,7 +357,7 @@ describe("Modify", function()
 		d.list:Select("@bank")
 		d.reasons:Select("OTHER")
 		click(d.save)
-		eq(b.item().proposal.target, "bank")
+		eq(b.item().proposal.target, "bank"); eq(b.item().proposal.winner, full("Corin"))
 		eq(b.item().proposal.cost, 0)
 	end)
 end)

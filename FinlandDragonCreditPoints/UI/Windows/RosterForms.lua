@@ -544,7 +544,7 @@ end
 -- A dialog with a list to choose one character from: "Link as alt", "Unlink an alt", "Change main"
 
 local function listDialog(name, opts)
-	local d = Widgets.Dialog(host(), name, { width = opts.width, height = opts.height })
+	local d = Widgets.Dialog(opts.host or host(), name, { width = opts.width, height = opts.height })
 	local c, w = d.card, opts.width - 40
 	d.title = Theme.NewText(c, "H2", "text-1")
 	d.title:SetPoint("TOPLEFT", c, "TOPLEFT", 20, -20)
@@ -565,6 +565,8 @@ local function listDialog(name, opts)
 	d.cancel:SetPoint("RIGHT", d.ok, "LEFT", -8, 0)
 	return d
 end
+
+RosterForms.ListDialog = listDialog   -- also the master looter's "who receives the bank's items" (UI/Windows/MLSession.lua)
 
 -- The officers' list over the edit form: `ask` = { member, title, body, ok, choices, switch? = text, onSelect(id), onOk(id) }.
 function RosterForms:OpenPick(ask)

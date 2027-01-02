@@ -27,6 +27,7 @@ MLSession.ITEM_ROWS, MLSession.ITEM_H, MLSession.LIST_W = 6, 62, 300
 MLSession.STRIP_H = 60   -- the proposal strip's least height (it grows with its text: MLSession:FitStrip)
 MLSession.MIN_ROWS = 2   -- the rows of candidates the strip always leaves to the table
 MLSession.TICK = 1   -- seconds between two redraws of the timer while the tab is on screen
+MLSession.RECEIVER_W = 160   -- the buttons of who receives the bank's items and those to disenchant (M11-3)
 MLSession.SUBTABS = { "session", "deliver", "council" }   -- Council: UI/Windows/Council.lua (M5-8)
 
 local function SC() return ns.SessionController end
@@ -253,6 +254,8 @@ function MLSession:BuildSession(pane)
 	local s = { pane = pane }
 	self.ui = s
 
+	self:BuildReceivers(pane)
+
 	-- header: eyebrow, title, state, message; the buttons at the right
 	s.eyebrow = Theme.NewText(pane, "Eyebrow", "accent-text")
 	s.eyebrow:SetPoint("TOPLEFT", pane, "TOPLEFT", 0, -4)
@@ -407,6 +410,98 @@ function MLSession:BuildSession(pane)
 		MLSession:OnPenalize()
 	end })
 	s.penalize:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 16, 16)   -- MLSession:FitPenalize moves it
+end
+
+-- Who receives tonight's items for the guild bank and those to disenchant (M11-3, App/NightReceivers.lua): two buttons beside
+-- the sub-tabs, for the master looter in a raid, also before the first boss. A click opens the list of who is in the raid.
+-- locale-key: ML_RECEIVER_BANK ML_RECEIVER_DISENCHANT ML_RECEIVER_TITLE_BANK ML_RECEIVER_TITLE_DISENCHANT
+-- locale-key: ML_RECEIVER_BODY_BANK ML_RECEIVER_BODY_DISENCHANT
+function MLSession:BuildReceivers(pane)
+	local s, right = self.ui, nil
+	s.receivers = {}
+	for _, kind in ipairs({ "disenchant", "bank" }) do   -- from the right
+		local r = {}
+		r.button = Widgets.Button(pane, { text = "", style = "secondary", width = self.RECEIVER_W, height = 28, onClick = function()
+			MLSession:OpenReceiver(kind)
+		end })
+		if right then r.button:SetPoint("RIGHT", right, "LEFT", -16, 0)
+		else r.button:SetPoint("TOPRIGHT", self.root, "TOPRIGHT", 0, -6) end
+		r.label = Theme.NewText(pane, "Small", "text-3")
+		r.label:SetPoint("RIGHT", r.button, "LEFT", -8, 0)
+		r.label:SetText(L["ML_RECEIVER_" .. kind:upper()])
+		r.button:HookScript("OnEnter", function(b)
+			if not GameTooltip then return end
+			GameTooltip:SetOwner(b, "ANCHOR_BOTTOM")
+			GameTooltip:SetText(L["ML_RECEIVER_TITLE_" .. kind:upper()])
+			if r.tip then GameTooltip:AddLine(r.tip, 1, 1, 1, true) end
+			GameTooltip:AddLine(L["ML_RECEIVER_BODY_" .. kind:upper()], 0.8, 0.8, 0.8, true)
+			GameTooltip:Show()
+		end)
+		r.button:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+		right, s.receivers[kind] = r.label, r
+	end
+end
+
+-- locale-key: ML_RECEIVER_NONE ML_RECEIVER_AWAY
+function MLSession:PaintReceivers()
+	local s, NR = self.ui, ns.NightReceivers
+	local may = NR:CanChoose()
+	for kind, r in pairs(s.receivers) do
+		r.button:SetShown(may)
+		r.label:SetShown(may)
+		if may then
+			local name, state = NR:Get(kind)
+			local fs, room = r.button.label, self.RECEIVER_W - 20
+			local after = state == "AWAY" and " · " .. L["ML_RECEIVER_AWAY"] or ""
+			r.tip = name and short(name) .. after or nil
+			if not name then fs:SetText(L["ML_RECEIVER_NONE"])
+			else   -- the mark of who is away always stays: the name is cut for it
+				fs:SetText(after)
+				room = room - (fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or fs:GetStringWidth() or 0)
+				if not Widgets.FitName(fs, name, room) then Widgets.FitText(fs, short(name), room) end
+				fs:SetText((fs:GetText() or "") .. after)
+			end
+			Theme.Text(fs, state == "AWAY" and "warn" or name and "text-1" or "text-2")
+		end
+	end
+end
+
+-- The list of who is in the raid: last time's choice first, nothing chosen alone; "nobody" when there is somebody to take off.
+-- locale-key: ML_RECEIVER_OK ML_RECEIVER_LAST ML_RECEIVER_NOBODY
+function MLSession:OpenReceiver(kind)
+	local NR, d = ns.NightReceivers, self.pick
+	if not d then
+		d = ns.RosterForms.ListDialog("FDCPMLReceiver", { host = self.frame, width = 520, height = 400, listTop = 108, rows = 8,
+			onSelect = function() d.ok:SetEnabled(true); d.info:SetText("") end,
+			onOk = function() MLSession:ChooseReceiver() end })
+		d.ok:SetLabel(L["ML_RECEIVER_OK"])
+		self.pick = d
+	end
+	local now = NR:Get(kind)
+	local choices = {}
+	for i, c in ipairs(NR:Choices(kind)) do
+		choices[i] = { id = c.name, text = short(c.name) .. (c.last and not now and " · " .. L["ML_RECEIVER_LAST"] or "") }
+	end
+	if now then choices[#choices + 1] = { id = "@nobody", text = L["ML_RECEIVER_NOBODY"], token = "text-3" } end
+	d.kind = kind
+	d.title:SetText(L["ML_RECEIVER_TITLE_" .. kind:upper()])
+	d.body:SetText(L["ML_RECEIVER_BODY_" .. kind:upper()])
+	d.info:SetText("")
+	d.list:Clear()
+	d.list:SetChoices(choices)
+	d.ok:SetEnabled(false)
+	if now and d.list:Select(now) then d.list:Reveal(now) end
+	d:Open()
+end
+
+function MLSession:ChooseReceiver()
+	local d = self.pick
+	local id = d.list:Selected()
+	if not id or not d:IsShown() then return end
+	if id == "@nobody" then id = nil end
+	local ok, code = ns.NightReceivers:Choose(d.kind, id)
+	if not ok then d.info:SetText(SB().ErrorText(code)) return end
+	d:Close()
 end
 
 -- The penalty button stands in the room between the buttons shown at the left and the ones shown at the right: never over
@@ -773,6 +868,7 @@ function MLSession:Refresh()
 	if not s then return end
 	local board = SC() and SC():Board(self.selected) or nil
 	self.board = board
+	self:PaintReceivers()
 	self:PaintDeliver()
 	if ns.CouncilWindow then ns.CouncilWindow:Refresh() end   -- the council's page follows the same board (M5-8)
 	if not board then
@@ -803,6 +899,7 @@ end
 function MLSession:RefreshTimer()
 	local s = self.ui
 	if not s or not self.root:IsVisible() then return self:Disarm() end
+	self:PaintReceivers()   -- the group may have changed its master looter
 	if not s.card:IsShown() then return end
 	local board = SC() and SC():Board(self.selected) or nil
 	if board then self.board = board; self:PaintTimer(board) end
@@ -887,7 +984,8 @@ function MLSession:BuildDialog()
 	d.hint:SetWidth(572)
 	d.hint:SetJustifyH("LEFT")
 	d.listLabel = dlgLabel(card, 24, -84)
-	d.list = Widgets.ChoiceList(card, { rows = 7, width = 272, onSelect = function() MLSession:DialogChanged() end })
+	d.list = Widgets.ChoiceList(card, { rows = 7, width = 272, onSelect = function() MLSession:DialogChanged() end,
+		onOff = function(choice) d.error:SetText(SB().ErrorText(choice.off)) end })
 	d.list:SetPoint("TOPLEFT", card, "TOPLEFT", 24, -102)
 	d.costLabel = dlgLabel(card, 24, -300)
 	d.cost = Widgets.EditBox(card, { width = 130, maxLetters = 8, onChange = function() MLSession:DialogChanged() end })
@@ -901,8 +999,8 @@ function MLSession:BuildDialog()
 	d.preview:SetJustifyH("LEFT")
 	d.preview:SetJustifyV("BOTTOM")
 	d.error = Theme.NewText(card, "Small", "warn")
-	d.error:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 24, 28)
-	d.error:SetWidth(380)
+	d.error:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 24, 20)
+	d.error:SetWidth(326)   -- up to Cancel, three lines under the preview
 	d.error:SetJustifyH("LEFT")
 	d.save = Widgets.Button(card, { text = L["ML_DLG_SAVE"], style = "primary", width = 130, height = 36, onClick = function()
 		MLSession:DialogSave()
@@ -914,6 +1012,12 @@ function MLSession:BuildDialog()
 	d.cancel:SetPoint("RIGHT", d.save, "LEFT", -8, 0)
 	self.dlg = d
 	return d
+end
+
+-- A choice that sends the item to the bank or to disenchant: who receives it tonight, or off when nobody is chosen (M11-3).
+local function receiverChoice(id, kind, text)
+	local who = ns.NightReceivers:Names()[kind]
+	return { id = id, text = who and text .. " (" .. short(who) .. ")" or text, off = not who and ns.Priority.NO_RECEIVER[kind] or nil }
 end
 
 -- The winners the master looter can pick: the candidates first (with their answer and credits), the rest of the raid,
@@ -935,8 +1039,8 @@ local function winnerChoices(board)
 			out[#out + 1] = { id = name, text = short(name), token = "text-3" }
 		end
 	end
-	out[#out + 1] = { id = "@bank", text = ns.Reasons.Text("KIND", "BANK") }
-	out[#out + 1] = { id = "@disenchant", text = ns.Reasons.Text("KIND", "DISENCHANT") }
+	out[#out + 1] = receiverChoice("@bank", "bank", ns.Reasons.Text("KIND", "BANK"))
+	out[#out + 1] = receiverChoice("@disenchant", "disenchant", ns.Reasons.Text("KIND", "DISENCHANT"))
 	return out
 end
 
@@ -984,7 +1088,10 @@ function MLSession:OpenDialog(mode)
 		d.hint:SetText(L["ML_DLG_REJECT_HINT"])
 		d.listLabel:SetText(L["ML_DLG_REJECT_THEN"]:upper())
 		local list = {}
-		for _, code in ipairs(SB().REJECT_OPTIONS) do list[#list + 1] = { id = code, text = ns.Reasons.Text("REJECT", code) } end
+		for _, code in ipairs(SB().REJECT_OPTIONS) do
+			local text, kind = ns.Reasons.Text("REJECT", code), code:lower()
+			list[#list + 1] = ns.Priority.NO_RECEIVER[kind] and receiverChoice(code, kind, text) or { id = code, text = text }
+		end
 		d.list:SetChoices(list)
 		d.list:Select("PENDING")
 	elseif mode == "correct" then
@@ -1036,8 +1143,9 @@ end
 -- A choice or a cost changed: Modify shows the proposal that would result and how it differs from the rules.
 function MLSession:DialogChanged()
 	local d = self.dlg
-	if not d or d.mode ~= "modify" then return end
+	if not d then return end
 	d.error:SetText("")
+	if d.mode ~= "modify" then return end
 	local change, bad = self:ModifyChange()
 	if not change then d.preview:SetText(""); d.error:SetText(L[bad]); return end
 	if next(change) == nil then d.preview:SetText(""); return end
@@ -1097,7 +1205,8 @@ end
 if ns.Bus then
 	ns.Bus:On("SESSION_CHANGED", function(_, _, effects) MLSession:OnSession(effects) end, MLSession)
 	for _, ev in ipairs({ "SESSION_STARTED", "SESSION_HELD", "SESSION_VIEW", "ADDON_CHECK_CHANGED", "GUILD_KEY_CHANGED", "THEME_CHANGED",
-		"ROSTER_UPDATED", "LEDGER_SYNCED" }) do   -- the last two: somebody entered the roster (M11-2)
+		"ROSTER_UPDATED", "LEDGER_SYNCED",   -- somebody entered the roster (M11-2)
+		"NIGHT_RECEIVERS_CHANGED", "NIGHT_OPENED", "NIGHT_CLOSED" }) do   -- who receives the bank's items (M11-3)
 		ns.Bus:On(ev, function()
 			if ev == "SESSION_STARTED" then MLSession.selected = nil end
 			if MLSession.root then MLSession:Refresh() end

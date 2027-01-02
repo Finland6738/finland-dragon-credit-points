@@ -395,6 +395,7 @@ local mlNoRealms = false
 local function mlSays(name) return mlNoRealms and ML_LONG[name] or name end   -- the sender as the client writes it
 local function mlFull(name) return mlNoRealms and (ML_LONG[name]:gsub(" ", "-") .. "-Forever") or (name .. "-" .. ML_REALM) end
 local ML_PLAYERS = { "Aurel", "Bryn", "Corin", "Dara" }
+local ML_RAID = { "Aurel", "Bryn", "Corin", "Edda" }   -- without the player
 local ML_BOSS = "Creature-0-3-2000-1-11502-0000A1B2C3"
 local function mlLink(id, name) return "|cffa335ee|Hitem:" .. id .. "::::::::70:::::|h[" .. name .. "]|h|r" end
 local ML_ITEMS = {
@@ -408,7 +409,11 @@ local function mlBench()
 	local L1 = FDCP.Ledger.New()
 	assert(FDCP.Season.Open(L1, { author = mlFull("Dara"), ts = 1, season = "S1", instances = { { id = 9001, size = 20 } } }))
 	SC:Bind(L1, {})
-	FDCP.SessionContext.Env = function(L) return { ledger = L } end
+	FDCP.SessionContext.Env = function(L) return { ledger = L, receivers = function() return FDCP.NightReceivers:Names() end } end
+	local group = {}   -- the raid: who can receive the bank's items and those to disenchant tonight (M11-3)
+	for _, p in ipairs(ML_RAID) do group[#group + 1] = { name = mlSays(p), inGuild = true } end
+	Mock.group.Set({ raid = true, members = group })
+	Mock.Advance(2)
 	local slots = {}
 	for i, def in ipairs(ML_ITEMS) do slots[i] = { link = mlLink(def.id, def.name), name = def.name, quality = 4, sources = { ML_BOSS, 1 } } end
 	Mock.loot.Set{ method = "master", masterLooter = true, threshold = 3, slots = slots }
@@ -462,6 +467,17 @@ for _, case in ipairs({ { "enUS" }, { "itIT" }, { "enUS", true }, { "itIT", true
 					if W:DialogOpen() then
 						for _, p in ipairs(problems(W.dlg.frame, where .. " dialog")) do found[#found + 1] = p end
 					end
+					if W.pick and W.pick:IsShown() then
+						for _, p in ipairs(problems(W.pick, where .. " dialog")) do found[#found + 1] = p end
+					end
+				end
+				-- who receives the bank's items and those to disenchant (M11-3)
+				local function receivers(step)
+					for _, kind in ipairs({ "bank", "disenchant" }) do
+						local r = W.ui.receivers[kind]
+						truthy(r.button:IsVisible() and r.label:IsVisible(), step .. ": the choice of " .. kind .. " is there")
+						truthy(r.button.label:GetStringWidth() <= r.button:GetWidth(), step .. ": the name fits in its button")
+					end
 				end
 				-- a vote open on an item with a possible penalty, and more to say than the page has room for
 				local realBoard, me, first = SC.Board, FDCP.GuildRanks.Me(), mlFull("Aurel")
@@ -491,6 +507,35 @@ for _, case in ipairs({ { "enUS" }, { "itIT" }, { "enUS", true }, { "itIT", true
 					return GameTooltip:IsShown() and GameTooltip:GetText() or nil
 				end
 				check("collecting")
+				receivers("nobody chosen")
+				for _, kind in ipairs({ "bank", "disenchant" }) do
+					W.ui.receivers[kind].button:Click()
+					Mock.FinishAnimations()
+					check("who receives: " .. kind)
+					W.pick.list:Select(mlFull(kind == "bank" and "Aurel" or "Bryn"))
+					W.pick.ok:Click()
+					falsy(W.pick:IsShown())
+				end
+				check("both chosen")
+				receivers("both chosen")
+				local bankText = W.ui.receivers.bank.button.label:GetText()
+				truthy(bankText ~= W.ui.receivers.disenchant.button.label:GetText(), "two names that differ are shown differently")
+				Mock.group.Set({ raid = true, members = { { name = mlSays("Corin"), inGuild = true } } })
+				Mock.Advance(2)
+				check("both away")
+				receivers("both away")
+				contains(W.ui.receivers.bank.button.label:GetText(), FDCP.L["ML_RECEIVER_AWAY"])
+				W.ui.receivers.bank.button:Click()
+				Mock.FinishAnimations()
+				check("who receives, the chosen one away")
+				W.pick:Close()
+				local back, present, with = {}, {}, {}
+				for _, p in ipairs(ML_RAID) do back[#back + 1] = { name = mlSays(p), inGuild = true } end
+				Mock.group.Set({ raid = true, members = back })
+				Mock.Advance(2)
+				for _, p in ipairs(ML_PLAYERS) do present[mlFull(p)] = true; with[mlFull(p)] = true end
+				present[mlFull("Edda")] = true
+				assert(SC:Step({ type = "SET_RAID", present = present, addon = with }))
 				W.ui.main:Click()
 				check("rolling")
 				b.respond("Aurel", "MS"); b.respond("Bryn", "MS"); b.respond("Corin", "OS"); b.respond("Dara", "PASS")
@@ -551,6 +596,21 @@ for _, case in ipairs({ { "enUS" }, { "itIT" }, { "enUS", true }, { "itIT", true
 				W.ui.modify:Click()
 				check("modify")
 				W:CloseDialog()
+				-- with nobody chosen: the two choices are off, and a click says where to choose
+				for _, kind in ipairs({ "bank", "disenchant" }) do assert(FDCP.NightReceivers:Choose(kind, nil)) end
+				for _, open in ipairs({ { "modify", "@bank", "@disenchant" }, { "reject", "BANK", "DISENCHANT" } }) do
+					W.ui[open[1]]:Click()
+					Mock.FinishAnimations()
+					for i, code in ipairs({ "NO_BANK_CHARACTER", "NO_DISENCHANTER" }) do
+						W.dlg.list:Reveal(open[i + 1])
+						for _, row in ipairs(W.dlg.list.rows) do
+							if row:IsShown() and row.choice and row.choice.id == open[i + 1] then row:Click() end
+						end
+						contains(W.dlg.error:GetText() or "", FDCP.L["RC_REFUSAL_" .. code])
+						check(open[1] .. ", " .. code)
+					end
+					W:CloseDialog()
+				end
 				W.ui.main:Click()
 				check("next item")
 				SC:Command("PAUSE")

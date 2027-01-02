@@ -56,14 +56,16 @@ Un BoE si rolla come gli altri: stessa categoria, stesso costo. Chi lo prende **
 
 | Fallback | Cosa succede |
 |---|---|
-| **bank** (preset) | Va alla **banca di gilda**: lo riceve il personaggio banca scelto nelle regole, **senza costo**. Il registro lo segna *alla banca di gilda*. |
+| **bank** (preset) | Va alla **banca di gilda**: lo riceve chi il master looter ha scelto per la banca quella sera, **senza costo**. Il registro lo segna *alla banca di gilda*. |
 | **offspec** | Lo rolla il tier off-spec, come ogni oggetto, al costo off-spec. |
-| **disenchant** | Lo riceve chi disincanta, scelto nelle regole, senza costo. |
+| **disenchant** | Lo riceve chi il master looter ha scelto per disincantare quella sera, senza costo. |
 | **freeroll** | Un roll libero fra chi è nel raid; chi vince paga il costo del roll libero delle regole (0 nel preset). |
 
-Un oggetto per la banca **non costa mai crediti a nessuno**, anche quando il master looter manda in banca una proposta o dà l'oggetto della banca a un raider perché lo tenga. Se le regole non indicano un personaggio banca, la proposta non ha vincitore e il master looter sceglie chi lo riceve. Un oggetto che si lega alla raccolta non prende mai questo fallback.
+Un oggetto per la banca **non costa mai crediti a nessuno**, anche quando il master looter manda in banca una proposta e chi lo riceve è un raider. Lo stesso vale per un oggetto da disincantare.
 
-**L'oro della vendita.** Quando la banca vende l'oggetto, un officer registra il prezzo con `/fdcp bank sold <n> <prezzo>` (oro come `120` o `12.5`, o monete come `12o 30a 5r`): la vendita va nel registro e i crediti di nessuno cambiano. Registrarla di nuovo corregge il prezzo; se l'assegnazione alla banca viene annullata, la sua vendita non conta più. `/fdcp bank` mostra il fallback in vigore, il personaggio banca, gli oggetti della banca della season con il prezzo e il totale (vedi [[Comandi|Commands-it]]).
+**Chi li riceve** non è nelle regole: il master looter sceglie i due personaggi ogni sera, fra chi è nel raid, in alto in **Loot › Sessione** (vedi [[Guida del master looter|Master-Looter-Guide-it]]). Finché nessuno è scelto la proposta non ha vincitore e aspetta, anche con l'assegnazione automatica: l'oggetto non va mai da solo a qualcun altro, e non si perde. Un oggetto che si lega alla raccolta non prende mai questo fallback.
+
+**L'oro della vendita.** Quando la banca vende l'oggetto, un officer registra il prezzo con `/fdcp bank sold <n> <prezzo>` (oro come `120` o `12.5`, o monete come `12o 30a 5r`): la vendita va nel registro e i crediti di nessuno cambiano. Registrarla di nuovo corregge il prezzo; se l'assegnazione alla banca viene annullata, la sua vendita non conta più. `/fdcp bank` mostra il fallback in vigore, chi riceve gli oggetti della banca stasera (lo sa solo l'addon del master looter), gli oggetti della banca della season con il prezzo e il totale (vedi [[Comandi|Commands-it]]).
 
 ## Leggendari
 
@@ -209,8 +211,8 @@ Il motore non scrive mai frasi: registra codici brevi, e l'addon li trasforma ne
 | `DISCARDED_ROLLS` | Alcuni roll sono stati scartati: controlla l'elenco. |
 | `CHEAT` | Possibile imbroglio sul tiro: controlla le prove prima di penalizzare. |
 | `COST_BY_COUNCIL` | Il costo lo decide il council. |
-| `NO_BANK_CHARACTER` | Non c'è un personaggio banca: scegli chi lo riceve. |
-| `NO_DISENCHANTER` | Non c'è un disincantatore: scegli chi lo riceve. |
+| `NO_BANK_CHARACTER` | Nessuno nel raid è scelto per la banca di gilda stasera: il master looter lo sceglie in alto in Loot > Sessione, o dà il pezzo a un giocatore. |
+| `NO_DISENCHANTER` | Nessuno nel raid è scelto per disincantare stasera: il master looter lo sceglie in alto in Loot > Sessione, o dà il pezzo a un giocatore. |
 | `TIE_UNRESOLVED` | Una parità che le regole non sciolgono: decide il master looter. |
 | `REROLL_LIMIT` | Troppi reroll di fila: decide il master looter. |
 | `FREE_ROLL_EMPTY` | Nessuno ha rollato nel free roll. |
@@ -343,6 +345,8 @@ L'addon legge i ranghi dal roster della gilda, per posizione e mai per nome. Dop
 | `NO_ROUND_OPEN` | Nessun round è aperto. |
 | `NO_TIER` | La proposta non ha un tier da cui proseguire. |
 | `NO_WINNER` | Non c'è ancora un vincitore. |
+| `NO_BANK_CHARACTER` | Nessuno è scelto per la banca di gilda stasera: usa il pulsante Banca in alto in Loot > Sessione. |
+| `NO_DISENCHANTER` | Nessuno è scelto per disincantare stasera: usa il pulsante Disincanta in alto in Loot > Sessione. |
 | `NO_COST` | Il costo non è ancora stabilito. |
 | `NO_LEDGER` | Non c'è un registro su cui scrivere. |
 | `VOTE_OPEN` | Il voto del council è ancora aperto. |

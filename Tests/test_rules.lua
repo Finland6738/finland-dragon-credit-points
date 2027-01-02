@@ -209,6 +209,18 @@ describe("the rules in the ledger", function()
 		deepEq(rules, R().DefaultConfig()); isNil(from)
 	end)
 
+	it("the bank character and the disenchanter of older rules are dropped on read: the event stays valid and as it was (M11-3)", function()
+		local L = Lg().New()
+		local old = R().DefaultConfig()
+		old.priority.bankCharacter, old.priority.disenchanter, old.cost.matrix.weapon[4] = "Oste", "Dorn", 3
+		local e = assert(Lg().Append(L, { author = GM, ts = 5, type = "CONFIG_CHANGED", payload = { rules = old } }))
+		local rules = R().Current(L)
+		isNil(rules.priority.bankCharacter); isNil(rules.priority.disenchanter)
+		eq(rules.cost.matrix.weapon[4], 3, "the rest of the rules is read")
+		truthy(R().Validate(rules))
+		eq(e.payload.rules.priority.bankCharacter, "Oste", "the ledger is never rewritten")
+	end)
+
 	it("a CONFIG_CHANGED carries the whole configuration", function()
 		local L = Lg().New()
 		local e = assert(changed(L, 5, function(c) c.cost.matrix.weapon[4] = 3 end, { preset = "PATTO" }))

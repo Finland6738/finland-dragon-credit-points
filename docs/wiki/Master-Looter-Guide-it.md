@@ -14,6 +14,17 @@ Questa pagina è per il **master looter**: chi apre il corpo del boss e guida il
 - Tutti nel raid devono avere l'addon attivo: solo chi ce l'ha può rispondere e rollare. Vedi [[Controllo dell'addon|Addon-Check-it]]. La scheda Loot ti avvisa, per esempio **3 membri del raid non possono rollare**, con il pulsante **Avvisa in /raid** (per chi può usare il controllo dell'addon) che scrive l'avviso per te.
 - Tutti devono essere nel **roster**: un main della season aperta, o un alt collegato a uno di loro. Chi non c'è **non può rollare**. Prima dell'avvio, e finché il round non si chiude, la pagina Sessione nomina chi nel raid è fuori dal roster o vi è inattivo. Aggiungilo in **Roster › Pool** con **Aggiungi giocatore** o **Aggiungi il raid**; il giocatore può anche chiederlo con **Entra nel roster** o **Collega come alt**. Può farlo qualunque officer: l'aggiunta ti arriva con la sincronizzazione fra officer. Con il roster vuoto la sessione non parte e la finestra dice perché.
 - Apri la serata ([[Roster e Serate|Roster-and-Nights-it]]) così uccisioni e assegnazioni appartengono a lei.
+- Scegli **chi riceve i pezzi per la banca di gilda e quelli da disincantare** stasera ([vedi sotto](#la-banca-e-chi-disincanta)).
+
+## La banca e chi disincanta
+
+In alto a destra in **Loot › Sessione** ci sono due pulsanti, **Banca** e **Disincanta**, con chi riceve quei pezzi stasera. Li ha solo il master looter, in un raid, anche prima del primo boss e con una sessione aperta.
+
+- **Scegli.** Clicca un pulsante e prendi un personaggio. L'elenco ha chi è nel raid, anche te; non serve che sia nel roster, perché nessuno paga. **Nessuno** toglie la scelta.
+- **Ogni serata comincia senza nessuno scelto.** L'elenco offre per prima la scelta dell'ultima volta, se è nel raid, ma scegli tu. La scelta resta dopo un `/reload`. Un altro master looter sceglie di nuovo sul suo client.
+- **Finché nessuno è scelto** banca e disincanto sono spenti in **Modifica** e in **Rifiuta**: cliccane uno e la finestra dice dove si sceglie. Un pezzo che le regole mandano lì aspetta, anche con l'assegnazione automatica: scegli qualcuno, o dai il pezzo a un giocatore con **Modifica**.
+- **Con qualcuno scelto** il pezzo va a lui senza costo, con il master loot o con uno scambio come ogni altro, e la riga in `/raid` ha il suo nome. Se cambi la scelta, una proposta ancora aperta la segue; un pezzo già confermato resta a chi l'ha ricevuto.
+- **Se esce dal raid** te lo dice la chat e il pulsante segna *assente*. Finché non torna, o non scegli un altro, vale come nessuno scelto.
 
 ## Un boss, passo per passo
 
@@ -73,7 +84,7 @@ Tutto quello che l'addon scrive in `/raid` è scritto nella **lingua della gilda
 
 - **Quando premi Avvia la sessione**, una riga per pezzo: il link del pezzo, la sua **categoria** e il suo **costo**, per esempio *[Anello di Brace]: Gioiello, 1 credito.* La categoria si annuncia **prima** dell'apertura del primo roll. Un pezzo il cui costo lo decide il council lo dice (*costo deciso dal council*).
 - **Se correggi un pezzo dopo la partenza**, una riga dice *Correzione: [pezzo] ora è Arma, 2 crediti.*
-- **Quando confermi un'assegnazione**, una riga con il pezzo, il vincitore, il costo e il **perché**, composto dall'addon dai codici di motivo, per esempio *[Anello di Brace]: Bryn, 1 credito. Stessi crediti degli altri, roll più alto.* Un pezzo che va alla banca di gilda o da disincantare lo dice al posto del vincitore.
+- **Quando confermi un'assegnazione**, una riga con il pezzo, il vincitore, il costo e il **perché**, composto dall'addon dai codici di motivo, per esempio *[Anello di Brace]: Bryn, 1 credito. Stessi crediti degli altri, roll più alto.* Un pezzo che va alla banca di gilda o da disincantare lo dice, con chi lo riceve: *[Spallacci di Brace]: alla banca di gilda (Corin).*
 - Ogni riga comincia con **[FDCP]**, è lunga al massimo 255 caratteri (un testo più lungo si divide, un link di oggetto non si taglia mai) ed è scritta nella lingua della gilda. Fuori da un gruppo raid non si scrive niente: i popup e la tua finestra portano le stesse notizie.
 
 **Quando scrive.** Mai durante uno scontro con un boss: le righe aspettano in una coda e escono appena lo scontro è finito e la chat del gioco le accetta (anche un lockdown della chat le fa aspettare), poche al secondo, in ordine. Se il gioco rifiuta una riga cinque volte di fila la coda si svuota. Il popup dei raider e la finestra mostrano tutto che le righe escano o no.
@@ -151,7 +162,7 @@ Senza motivo non si scrive nulla. Annullare e correggere i crediti richiedono il
 
 Premi **Modifica** su una proposta. Si apre una scheda con:
 
-- **Nuovo vincitore**: prima i candidati (con risposta e crediti), poi il resto del raid che è nel roster (per gli altri nessuno pagherebbe), poi **Alla banca di gilda** e **Da disincantare**. Un nuovo vincitore paga il costo della propria risposta, o il costo pieno se non ha risposto.
+- **Nuovo vincitore**: prima i candidati (con risposta e crediti), poi il resto del raid che è nel roster (per gli altri nessuno pagherebbe), poi **Alla banca di gilda** e **Da disincantare**, con chi li riceve stasera: sono spenti finché [nessuno è scelto](#la-banca-e-chi-disincanta), e non costano niente qualunque costo tu scriva. Un nuovo vincitore paga il costo della propria risposta, o il costo pieno se non ha risposto.
 - **Costo in crediti**: cambialo se il vincitore deve pagare altro.
 - **Motivo (obbligatorio)**: uno dell'elenco, mai testo libero:
 
@@ -176,7 +187,7 @@ Mentre scegli, la scheda mostra la proposta che ne risulterebbe e **come si disc
 | Rimetti il pezzo in gioco: riaprilo dopo | Torna in attesa, segnato *Sospeso*; apri il suo roll quando vuoi (selezionalo e premi **Apri il roll**). L'avanzamento automatico non lo riapre. |
 | Riapri subito il roll | Si apre subito un roll nuovo. |
 | Passa al tier successivo | I tier fino a quello della proposta vengono saltati (per esempio finito il main-spec, si va all'off-spec). |
-| Mandalo alla banca di gilda / Disincantalo | Una nuova proposta per il personaggio banca o il disincantatore. |
+| Mandalo alla banca di gilda / Disincantalo | Una nuova proposta per chi hai scelto stasera, senza costo. Spento finché [nessuno è scelto](#la-banca-e-chi-disincanta). |
 
 La proposta successiva porta la nota *È una nuova proposta dopo un rifiuto.*
 

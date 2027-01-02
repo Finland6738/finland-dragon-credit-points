@@ -74,13 +74,13 @@ local function manual(mutate)
 	end)
 end
 
--- A session, its ledger and the effects it produced. opts = { rules, present, addon, credits, gate }.
+-- A session, its ledger and the effects it produced. opts = { rules, present, addon, credits, gate, receivers }.
 local function bench(opts)
 	opts = opts or {}
 	local b = { L = Lg().New(), t = 1000, fx = {} }
 	b.s = assert(F().New({ id = "S1-1", season = SEASON, ml = ML, ts = 1000, encounter = 601, rules = opts.rules,
 		present = opts.present or RAID, addon = opts.addon or RAID }))
-	function b.env() return { ledger = b.L, credits = opts.credits, opts = opts.gate } end
+	function b.env() return { ledger = b.L, credits = opts.credits, opts = opts.gate, receivers = opts.receivers } end
 	function b.step(input)
 		input.ts = input.ts or b.t
 		local ok, code, effects = F().Step(b.s, input, b.env())
@@ -406,7 +406,7 @@ describe("rolling and computing: the regulation examples", function()
 	end)
 
 	it("fallback: a BoE nobody needs goes to the bank", function()
-		local b = bench({ rules = manual(function(r) r.priority.bankCharacter = "Oste" end) })
+		local b = bench({ rules = manual(), receivers = { bank = "Oste" } })
 		b.start({ BOE })
 		b.ml("OPEN_ROLL")
 		answerAll(b, { Aurel = "OS" })
@@ -420,14 +420,14 @@ describe("rolling and computing: the regulation examples", function()
 		deepEq(Lg().Credits(b.L, SEASON), {})
 	end)
 
-	it("fallback without a bank character: the ML must decide", function()
+	it("fallback with nobody chosen for the bank: the ML must decide", function()
 		local b = bench({ rules = manual() })
 		b.start({ BOE })
 		b.ml("OPEN_ROLL")
 		b.ml("CLOSE_ROUND")
 		eq(b.proposal().kind, "BANK")
 		truthy(has(b.proposal().flags, "NO_BANK_CHARACTER"))
-		eq(b.refused({ type = "CONFIRM", by = ML }), "NO_WINNER")
+		eq(b.refused({ type = "CONFIRM", by = ML }), "NO_BANK_CHARACTER")
 	end)
 
 	it("fallback to the ML: no winner until the ML modifies, flagged ML_DECIDED", function()
@@ -487,7 +487,8 @@ end)
 describe("the proposal: confirm", function()
 	local function ringProposal(opts)
 		opts = opts or {}
-		local b = bench({ rules = opts.rules or manual(), credits = { Aurel = 0, Bryn = 0, Corin = 0 }, gate = opts.gate })
+		local b = bench({ rules = opts.rules or manual(), credits = { Aurel = 0, Bryn = 0, Corin = 0 }, gate = opts.gate,
+			receivers = opts.receivers })
 		b.start(opts.items)
 		if b.s.state == "ANNOUNCING" then b.ml("OPEN_ROLL") end
 		answerAll(b, { Aurel = "MS", Bryn = "MS", Corin = "MS" })
@@ -609,16 +610,19 @@ describe("the proposal: confirm", function()
 			eq(b.refused({ type = "REJECT", by = ML, ["then"] = "NEXT_TIER" }), "NO_TIER")
 		end)
 
-		it("BANK and DISENCHANT", function()
-			local b = ringProposal({ rules = manual(function(r) r.priority.bankCharacter = "Oste" end) })
+		it("BANK and DISENCHANT: to who is chosen for the night, refused with nobody (M11-3)", function()
+			local receivers = { bank = "Oste" }
+			local b = ringProposal({ rules = manual(), receivers = receivers })
 			b.ml("REJECT", { ["then"] = "BANK" })
 			local p = b.proposal()
 			eq(p.kind, "BANK"); eq(p.winner, "Oste"); eq(p.cost, 0)
 			deepEq(p.reasons, { "REJECTED_TO_BANK" }); truthy(has(p.flags, "AFTER_REJECT"))
+			eq(b.refused({ type = "REJECT", by = ML, ["then"] = "DISENCHANT" }), "NO_DISENCHANTER")
+			receivers.disenchant = "Dorn"
 			b.ml("REJECT", { ["then"] = "DISENCHANT" })
 			p = b.proposal()
-			eq(p.kind, "DISENCHANT"); isNil(p.winner)
-			truthy(has(p.flags, "NO_DISENCHANTER"))
+			eq(p.kind, "DISENCHANT"); eq(p.winner, "Dorn"); eq(p.cost, 0)
+			falsy(has(p.flags, "NO_DISENCHANTER"))
 			eq(#b.item().rejected, 2)
 		end)
 
@@ -675,8 +679,9 @@ describe("the proposal: confirm", function()
 			falsy(has(b.proposal().flags, "OUT_OF_ORDER"))
 		end)
 
-		it("to the bank: the bank character, cost 0", function()
-			local b = ringProposal({ rules = manual(function(r) r.priority.bankCharacter = "Oste" end) })
+		it("to the bank: who is chosen for the night, cost 0", function()
+			local receivers = { bank = "Oste" }
+			local b = ringProposal({ rules = manual(), receivers = receivers })
 			b.ml("MODIFY", { target = "bank", reason = "OTHER" })
 			eq(b.proposal().kind, "BANK"); eq(b.proposal().winner, "Oste"); eq(b.proposal().cost, 0)
 			truthy(has(b.proposal().flags, "OUT_OF_ORDER"))

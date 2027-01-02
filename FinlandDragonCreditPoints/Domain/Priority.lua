@@ -35,6 +35,8 @@
 --     present   = { [player] = true } | nil, -- nil: presence not checked
 --     addon     = { [player] = true } | nil, -- nil: the addon check is not applied
 --     boe       = true | nil,
+--     receivers = { bank = p | nil, disenchant = p | nil } | nil,   -- who receives tonight's items for the guild bank and to
+--                                            -- disenchant (M11-3): chosen by the master looter, never a rule of the guild
 --     costs     = { [response] = n } | nil,  -- the item's cost per response (Domain/Pricing.lua); nil: priced from
 --     item, costConfig, priceCtx             -- `item` through Pricing.Price when that module is loaded
 --   }
@@ -73,13 +75,18 @@ function Priority.DefaultConfig()
 		},
 		boeFallback = "bank",            -- "bank" | "offspec" | "disenchant" | "freeroll"
 		fallback = "ml",                 -- "ml" | "disenchant" | "freeroll"
-		bankCharacter = nil,             -- the guild bank character (§3.8)
-		disenchanter = nil,
 		freeRollCost = 0,
 	}
 end
 
 local DEFAULT_CONFIG = Priority.DefaultConfig()
+
+-- Who receives the items for the guild bank ("bank") or to disenchant ("disenchant"), and the code when nobody is set.
+Priority.NO_RECEIVER = { bank = "NO_BANK_CHARACTER", disenchant = "NO_DISENCHANTER" }
+function Priority.Receiver(receivers, target)
+	local who = type(receivers) == "table" and receivers[target] or nil
+	return type(who) == "string" and who ~= "" and who or nil
+end
 local EPSILON = 1e-9
 
 local function contains(list, value)
@@ -425,23 +432,15 @@ end
 -- The fallback when no tier has candidates (or a BoE has no main-spec candidates).
 local function fallback(run, mode, boe)
 	local config = run.config
-	if mode == "bank" then
-		local bank = config.bankCharacter
+	if mode == "bank" or mode == "disenchant" then
+		local who = Priority.Receiver(run.state.receivers, mode)   -- nobody set: no winner, never somebody else
+		local bank = mode == "bank"
 		return finish(run, {
-			kind = "BANK",
-			winner = (type(bank) == "string" and bank ~= "") and bank or nil,
+			kind = bank and "BANK" or "DISENCHANT",
+			winner = who,
 			cost = 0,
-			reasons = { "BOE_BANK" },
-			flags = flagsOf(run, (type(bank) ~= "string" or bank == "") and "NO_BANK_CHARACTER" or nil),
-		})
-	elseif mode == "disenchant" then
-		local de = config.disenchanter
-		return finish(run, {
-			kind = "DISENCHANT",
-			winner = (type(de) == "string" and de ~= "") and de or nil,
-			cost = 0,
-			reasons = { "FALLBACK_DISENCHANT" },
-			flags = flagsOf(run, (type(de) ~= "string" or de == "") and "NO_DISENCHANTER" or nil),
+			reasons = { bank and "BOE_BANK" or "FALLBACK_DISENCHANT" },
+			flags = flagsOf(run, who == nil and Priority.NO_RECEIVER[mode] or nil),
 		})
 	elseif mode == "freeroll" then
 		local res = run:Stage("FREE_ROLL", nil, nil, false)

@@ -57,7 +57,7 @@ local function bench(opts)
 	b.s = assert(F().New({ id = "S1-1", season = SEASON, ml = ML, ts = 1000, encounter = 601, rules = opts.rules or rules(),
 		present = RAID, addon = RAID }))
 	local function env()
-		local e = { ledger = b.L, isCouncil = opts.isCouncil }
+		local e = { ledger = b.L, isCouncil = opts.isCouncil, receivers = opts.receivers }
 		if opts.pieces ~= false then e.legendary = function() return LG().Pieces(b.L, SEASON) end end
 		return e
 	end
@@ -367,8 +367,7 @@ describe("a chain piece in the session", function()
 	end)
 
 	it("a project without a builder flags NO_BUILDER; to the bank it is not a piece paid", function()
-		local b = bench({ project = { builder = false },
-			rules = rules(function(r) r.priority.bankCharacter = "Aurel" end) })
+		local b = bench({ project = { builder = false }, receivers = { bank = "Aurel" } })
 		b.open()
 		b.ml("OPEN_ROLL")
 		truthy(has(b.item().proposal.flags, "NO_BUILDER"))

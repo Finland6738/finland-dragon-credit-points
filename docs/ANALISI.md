@@ -242,8 +242,8 @@ neutri (`MAIN_SPEC_TIER`, `OFFSPEC_TIER`, `LOWER_CREDITS`, `HIGHER_ROLL`, `REROL
   va subito al reroll;
 - metrica "crediti per serata": crediti / serate giocate, con 0 serate contate come 1;
 - un BoE senza candidati main-spec va a `boe.fallback` (preset banca) **prima** del tier off-spec, salvo
-  `boe.fallback = offspec`; senza personaggio banca configurato la proposta resta "banca" con il segnale
-  `NO_BANK_CHARACTER`;
+  `boe.fallback = offspec`; se per quella serata nessuno è scelto per la banca la proposta
+  resta "banca" con il segnale `NO_BANK_CHARACTER`, non ha vincitore e aspetta (§3.8, "Come è fatto (M11-3)");
 - fallback per gli altri oggetti senza candidati: **ML** nel preset (`ml` | `disenchant` | `freeroll`); il free roll
   è aperto a tutti i presenti con l'addon, vince il roll più alto (pari: reroll), costo `freeRollCost` (preset 0);
 - un costo deciso dal council (cella "council" di §3.2) lascia `cost` vuoto con il segnale `COST_BY_COUNCIL`.
@@ -448,7 +448,7 @@ pagati. Quando un pezzo della catena cade, l'addon lo riconosce e propone dirett
 
 Un BoE si rolla come gli altri oggetti (stessa categoria, stesso costo). Se nessuno risponde main-spec,
 `boe.fallback` = `bank` (preset) | `offspec` | `disenchant` | `freeroll`. Con `bank`, l'oggetto viene assegnato al
-personaggio "banca" configurato, il log lo segna "Banco dell'Oste", e un officer può aggiungere poi l'oro ricavato
+personaggio "banca" che il master looter ha scelto per la serata, il log lo segna "Banco dell'Oste", e un officer può aggiungere poi l'oro ricavato
 dalla vendita.
 
 **Come è fatto (M5-7).** I quattro fallback c'erano già: `Domain/Priority.lua` (M2-2) li calcola, `Domain/SessionFSM.lua`
@@ -456,9 +456,9 @@ scrive l'assegnazione e la consegna di M4-7 porta l'oggetto. Lo step aggiunge `D
 `App/BankService.lua` (la colla con season, regole e registro) e il comando `/fdcp bank`. Scelte fatte dove il testo
 sopra non decideva (tutte reversibili):
 
-- **Le quattro modalità.** `bank` (preset): proposta `BANK` al `priority.bankCharacter` a costo 0, motivo `BOE_BANK`; senza
-  personaggio banca la proposta non ha vincitore e porta il flag `NO_BANK_CHARACTER`, e il master looter sceglie (con
-  `MODIFY`, sempre verso la banca e a costo 0). `offspec`: si apre il turno off-spec come per ogni oggetto, al costo
+- **Le quattro modalità.** `bank` (preset): proposta `BANK` al personaggio banca della serata a costo 0, motivo `BOE_BANK`; se
+  nessuno è scelto la proposta non ha vincitore e porta il flag `NO_BANK_CHARACTER`, e aspetta (M11-3, sotto: prima il
+  master looter poteva scrivere un nome qualsiasi con `MODIFY`). `offspec`: si apre il turno off-spec come per ogni oggetto, al costo
   off-spec. `disenchant`: proposta `DISENCHANT` a chi disincanta, a costo 0. `freeroll`: un roll libero fra chi può
   rollare, al costo `priority.freeRollCost` (preset 0). Un BoE che qualcuno prende main-spec costa come ogni oggetto
   della sua categoria. Un oggetto che si lega alla raccolta non prende mai il fallback BoE.
@@ -467,7 +467,7 @@ sopra non decideva (tutte reversibili):
   calcolo dei crediti conta solo le assegnazioni con `target = "member"`, quindi un oggetto della banca non muove i
   crediti di nessuno, qualunque costo porti; vale anche per un oggetto mandato in banca dal master looter (`REJECT` poi
   `BANK`, `MODIFY` verso la banca). Il nome "Banco dell'Oste" resta il nome che la gilda dà alla banca: l'addon non lo
-  scrive nel codice (nessun testo visibile fuori dalle traduzioni) e mostra il personaggio banca configurato.
+  scrive nel codice (nessun testo visibile fuori dalle traduzioni) e mostra il personaggio banca della serata.
 - **L'oro della vendita.** Un evento nuovo della season, `BANK_ITEM_SOLD{ref, copper}`: `ref` è l'`ITEM_AWARDED` alla
   banca, `copper` il prezzo in rame (un intero da 0 al tetto dell'oro del gioco). Passa dal cancello dei permessi con
   `night.run` (gli officer nel preset, come i progetti leggendari: nessun permesso nuovo). Non muove crediti. Una
@@ -480,6 +480,30 @@ sopra non decideva (tutte reversibili):
   recente se nessuna è aperta, perché la vendita arriva spesso dopo.
 - **Da verificare in gioco:** l'output di `/fdcp bank` nella chat; che il client dia `bindType` 2 ai BoE quando si apre il
   cadavere; il master loot al personaggio banca in un raid vero (la stessa strada di ogni assegnazione, M4-7).
+
+**Come è fatto (M11-3, [issue #110](https://github.com/Finland6738/finland-dragon-credit-points/issues/110)).** I due campi
+delle regole, `priority.bankCharacter` e `priority.disenchanter`, non li scriveva nessuna finestra: erano sempre vuoti, e
+*Modifica › Alla banca di gilda* senza un nome dava il pezzo al vincitore delle regole, a costo 0. Il proprietario ha deciso
+(02/01/2027) che i due personaggi si scelgono **"Ogni serata, dal ML"**:
+
+- **Dove.** In **Loot › Sessione**, in alto a destra, i pulsanti *Banca* e *Disincanta*: solo per il master looter in un raid,
+  anche prima del primo boss e con una sessione aperta. L'elenco ha chi è nel raid, il master looter compreso; non serve
+  essere nel roster, perché nessuno paga.
+- **Quanto dura.** `App/NightReceivers.lua` la salva con i dati della gilda sul client del master looter (`tonight`), quindi
+  resta dopo un `/reload`. Vale per la serata ufficiale aperta (una scelta fatta prima di aprirla è sua) e mai più di 12 ore.
+  La serata dopo riparte vuota e offre per primo l'ultimo nome, se è nel raid, senza sceglierlo da sola. Un altro master
+  looter sceglie di nuovo. Non è una regola della gilda e non è un evento: ogni assegnazione dice già chi ha ricevuto il pezzo.
+- **Senza nessuno scelto.** Le due scelte sono spente in *Modifica* e in *Rifiuta*, e cliccarle dice dove si sceglie;
+  `SessionFSM` le rifiuta con `NO_BANK_CHARACTER` o `NO_DISENCHANTER` e non scrive niente. Se è la regola a mandare il pezzo
+  lì, la proposta aspetta, anche in modalità automatica: il master looter sceglie qualcuno, o dà il pezzo a un giocatore.
+- **Con qualcuno scelto.** Il pezzo va a lui a costo 0, qualunque costo sia scritto in *Modifica*. Una proposta aperta segue
+  la scelta; un pezzo confermato resta a chi l'ha ricevuto. L'annuncio in `/raid` ha il nome.
+- **Se esce dal raid** il master looter lo legge in chat, una volta, e il pulsante lo segna; finché non torna, o non si sceglie
+  un altro, vale come nessuno.
+- **Le versioni precedenti.** I due campi non sono più nelle regole; quelle vecchie che li avessero restano leggibili e
+  `Rules.WithDefaults` li toglie in lettura. I messaggi della sessione e l'assegnazione hanno la forma di prima: la 1.0.5 li legge.
+- **Da verificare in gioco:** i due pulsanti e l'elenco; il master loot e lo scambio al personaggio scelto; quando il client
+  toglie dall'elenco del raid chi esce.
 
 ### 3.9 Permessi per rango di gilda (li decide solo il GM)
 
@@ -754,7 +778,7 @@ traduzione; i codici passano da `Domain/Reasons.lua`. Scelte fatte dove il testo
   **Chiudi sessione** in alto. Un pulsante compare solo quando la macchina a stati accetterebbe l'input (`Board().actions`);
   ogni rifiuto che passa comunque è mostrato a parole (`Reasons` gruppo `REFUSAL`).
 - **Modifica** è una scheda (la base `Widgets.Dialog`) con la lista dei vincitori possibili (prima i candidati con risposta e
-  crediti, poi il resto del raid presente, poi banca e disincantatore; niente `UIDropDownMenu`), il costo, e il **motivo
+  crediti, poi il resto del raid presente, poi banca e disincantatore con il nome scelto per la serata, spenti se non c'è; niente `UIDropDownMenu`), il costo, e il **motivo
   obbligatorio** scelto da un elenco di codici (`WRONG_CATEGORY`, `COUNCIL_COST`, `OBVIOUS_WASTE`, `PASSED_TO_GAME`,
   `LEGENDARY`, `MISTAKE`, `OTHER`; `COUNCIL_VOTE` lo scrive solo il voto): mai testo libero, perché il registro tiene codici.
   Mentre il ML sceglie, la scheda mostra la proposta che ne risulterebbe e la **differenza dalla regola** ("fuori fila: Bryn
@@ -892,7 +916,7 @@ dove il testo non decideva (tutte modificabili):
   "Correzione" se il ML corregge un pezzo dopo la partenza; alla conferma (`AWARDED`) una riga con pezzo, vincitore (senza
   reame), costo e la **frase del perché**, composta dai codici di motivo (`Reasons.Text("REASON", codice, lingua)`, gruppo
   `REASON`). Le segnalazioni (`FLAG`) sono per il ML e non vanno al raid. Un pezzo per la banca o da disincantare ha il suo
-  testo fisso ("alla banca di gilda", "da disincantare"). Il costo è quello pieno (la risposta di tier più basso, main-spec nel
+  testo fisso con chi lo riceve ("alla banca di gilda (Corin)", "da disincantare (Bryn)"). Il costo è quello pieno (la risposta di tier più basso, main-spec nel
   preset); "gratis", "1 credito", "N crediti" o "costo deciso dal council".
 - **Lingua della gilda (§8.5).** Ogni parola viene da `Locale.Text(Locale.GuildLanguage(), chiave)`, mai dalla lingua del
   client del ML: categorie (`ML_CAT_*`), unità, frasi dei motivi e testi predefiniti; i numeri seguono la lingua della gilda.
@@ -2015,6 +2039,7 @@ Tutto ciò che è in §3 più:
   (`Domain/Presets.lua`, M2-5: cosa cambia ciascuno è in §3.9, "Come è fatto (M2-5)");
 - importa/esporta un profilo come stringa da incollare su Discord;
 - soglia di qualità, istanze considerate "ufficiali", durata del timer di roll, parole chiave in chat;
+- **non** il personaggio banca e chi disincanta: li sceglie il master looter ogni serata (§3.8, M11-3);
 - rango del council e degli editor del registro, voto sì/no;
 - pesi delle statistiche per spec, soglie di upgrade, auto-pass, visibilità dei verdetti (le soglie, `useStats`, l'auto-pass e l'interruttore dei verdetti sono la sezione `upgrade` delle regole, M5-2; la visibilità ai soli council è `council.verdicts`, M5-4, con `council.flags` e `council.wasteRatio` delle segnalazioni);
 - annunci in chat raid (sì/no, testo), suoni, dimensione e posizione dei popup;
@@ -2187,3 +2212,7 @@ l'indice è [`ROADMAP.md`](../ROADMAP.md).
     Altri **default modificabili** scelti lì: chi è fuori dal roster non conta nella base dei ritardatari (§3.5); gli altri alt
     seguono il giocatore sul nuovo main; un nuovo main prende lo stato (prova o attivo) del vecchio; chi rientra torna attivo;
     nessun limite a quante volte si cambia main.
+16. **Dove si scelgono il personaggio banca e chi disincanta?** ([issue #110](https://github.com/Finland6738/finland-dragon-credit-points/issues/110))
+    **Risolta** dal proprietario il 02/01/2027, fra "nelle regole della gilda" e "ogni serata, dal master looter": **"Ogni
+    serata, dal ML"**. Sostituisce il default della issue (due campi nelle regole). Costruito in M11-3 (§3.8). **Default
+    modificabili** scelti lì: la scelta vale al massimo 12 ore anche senza una serata ufficiale; è offerto solo chi è nel raid.

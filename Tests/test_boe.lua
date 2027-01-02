@@ -41,21 +41,19 @@ local ZERO = { Aurel = 0, Bryn = 0, Corin = 0, Dara = 0 }
 local function rules(mutate)
 	local r = FDCP.Rules.DefaultConfig()
 	r.session.autoAdvance = false
-	r.priority.bankCharacter = BANK
-	r.priority.disenchanter = DE
 	if mutate then mutate(r.priority, r) end
 	return r
 end
 
--- A session on a ledger with the pool. opts = { rules }.
+-- A session on a ledger with the pool. opts = { rules, receivers = who receives the bank's items tonight (M11-3) }.
 local function bench(opts)
 	opts = opts or {}
-	local b = { L = season(), t = 1000 }
+	local b = { L = season(), t = 1000, receivers = opts.receivers or { bank = BANK, disenchant = DE } }
 	b.s = assert(F().New({ id = "S1-1", season = SEASON, ml = ML, ts = 1000, encounter = 601, rules = opts.rules or rules(),
 		present = RAID, addon = RAID }))
 	function b.step(input)
 		input.ts = input.ts or b.t
-		return F().Step(b.s, input, { ledger = b.L })
+		return F().Step(b.s, input, { ledger = b.L, receivers = b.receivers })
 	end
 	function b.must(input)
 		local ok, code, effects = b.step(input)
@@ -112,7 +110,7 @@ describe("a BoE in the session", function()
 		truthy(b.s.items[1].boe); isNil(b.s.items[2].boe)
 	end)
 
-	it("fallback bank (the preset): no main-spec answer, the bank character gets it at cost 0", function()
+	it("fallback bank (the preset): no main-spec answer, the character of the night gets it at cost 0", function()
 		eq(FDCP.Rules.DefaultConfig().priority.boeFallback, "bank")
 		local b = bench()
 		b.start()
@@ -218,16 +216,21 @@ describe("a BoE in the session", function()
 		eq(b.s.state, "COMPUTING"); eq(b.item().next.tier, 2, "the off-spec tier opens as usual")
 	end)
 
-	it("without a bank character the master looter chooses who receives it, still at cost 0", function()
-		local b = bench({ rules = rules(function(p) p.bankCharacter = nil end) })
+	it("with nobody chosen it waits; once somebody is chosen the proposal follows, still at cost 0 (M11-3)", function()
+		local b = bench({ receivers = {} })
 		b.start()
 		b.answer({})
 		b.ml("CLOSE_ROUND")
 		eq(b.proposal().kind, "BANK"); isNil(b.proposal().winner)
 		truthy(has(b.proposal().flags, "NO_BANK_CHARACTER"))
 		local ok, code = b.step({ type = "CONFIRM", by = ML })
-		falsy(ok); eq(code, "NO_WINNER")
-		b.ml("MODIFY", { target = "bank", winner = "Corin", reason = "OTHER" })
+		falsy(ok); eq(code, "NO_BANK_CHARACTER")
+		ok, code = b.step({ type = "MODIFY", by = ML, target = "bank", reason = "OTHER" })
+		falsy(ok); eq(code, "NO_BANK_CHARACTER")
+		b.receivers.bank = "Corin"
+		ok, code = b.step({ type = "MODIFY", by = ML, target = "bank", winner = "Aurel", reason = "OTHER" })
+		falsy(ok); eq(code, "winner", "the bank's items go to the character of the night, to nobody else")
+		b.must({ type = "TICK" })
 		eq(b.proposal().kind, "BANK"); eq(b.proposal().winner, "Corin"); eq(b.proposal().cost, 0)
 		b.ml("CONFIRM")
 		eq(b.awards()[1].payload.target, "bank")
@@ -411,9 +414,10 @@ end
 
 local function plain() return table.concat(Mock.PlainOutput(), "\n") end
 
--- Season S1 with the pool, the guild's rules with Corin as the bank character, the controller bound to the ledger and
+-- Season S1 with the pool, Corin receiving the bank's items tonight, the controller bound to the ledger and
 -- the corpse of a boss holding the BoE.
-local function mockBench(mutate)
+local function mockBench(mutate, receivers)
+	receivers = receivers or { bank = full("Corin") }
 	Mock.Advance(3)   -- the guild roster loads, so the permission gate knows the ranks
 	local b = { L = Lg().New(), store = {} }
 	assert(FDCP.Season.Open(b.L, { author = MASTER, ts = 1, season = SEASON, instances = { { id = 9001, size = 20 } } }))
@@ -421,11 +425,13 @@ local function mockBench(mutate)
 		assert(FDCP.Members.Join(b.L, { author = MASTER, ts = 1 + i, season = SEASON, member = full(n) }))
 	end
 	local r = FDCP.Rules.DefaultConfig()
-	r.priority.bankCharacter = full("Corin")
-	if mutate then mutate(r.priority) end
-	assert(FDCP.Rules.Change(b.L, { author = MASTER, ts = 10, rules = r, confirmed = true }))
+	if mutate then
+		mutate(r.priority)
+		assert(FDCP.Rules.Change(b.L, { author = MASTER, ts = 10, rules = r, confirmed = true }))
+	end
 	SC():Bind(b.L, b.store)
-	FDCP.SessionContext.Env = function(L) return { ledger = L } end   -- the permission gate is tested above
+	FDCP.SessionContext.Env = function(L) return { ledger = L, receivers = receivers } end   -- the permission gate is tested above
+	FDCP.NightReceivers.Names = function() return receivers end   -- the choice itself: test_night_receivers.lua
 	Mock.loot.Set{ method = "master", masterLooter = true, threshold = 3,
 		slots = { { link = BOE_LINK, name = "Mantle of the Inn", quality = 4, sources = { BOSS_GUID, 1 } } },
 		candidates = { "Aurel", "Bryn", "Corin", "Dara" } }
@@ -458,7 +464,7 @@ end
 describe("a BoE for the bank on the mock client", function()
 	before_boot(setup)
 
-	it("is recognised as BoE, proposed to the bank character, handed over by master loot, and charges nobody", function()
+	it("is recognised as BoE, proposed to who receives the bank's items, handed over by master loot, and charges nobody", function()
 		local b = mockBench()
 		b.open()
 		local item = b.s().items[1]
@@ -484,7 +490,7 @@ describe("a BoE for the bank on the mock client", function()
 		Mock.Slash("/fdcp bank")
 		local out = plain()
 		contains(out, "A BoE nobody needs as main-spec: it goes to the guild bank, no credits.")
-		contains(out, "Bank character: Corin.")
+		contains(out, "Guild bank tonight: Corin.")
 		contains(out, "1. ")
 		contains(out, "(Corin): not sold yet")
 		contains(out, "Sold 0 of 1, 0g 0s 0c in all.")
@@ -513,7 +519,7 @@ describe("a BoE for the bank on the mock client", function()
 		eq(GB().Totals(b.L, SEASON).copper, 150000)
 	end)
 
-	it("says every fallback mode and when no bank character is set", function()
+	it("says every fallback mode and when nobody is chosen for the night", function()
 		for _, mode in ipairs(FDCP.Priority.BOE_FALLBACKS) do
 			for _, lang in ipairs({ "enUS", "itIT" }) do
 				local key = "BANK_FALLBACK_" .. mode:upper()
@@ -521,11 +527,11 @@ describe("a BoE for the bank on the mock client", function()
 				truthy(text ~= key and text ~= "", lang .. " " .. key)
 			end
 		end
-		mockBench(function(p) p.bankCharacter = nil; p.boeFallback = "disenchant" end)
+		mockBench(function(p) p.boeFallback = "disenchant" end, {})
 		Mock.ClearOutput()
 		Mock.Slash("/fdcp bank")
 		contains(plain(), "it is disenchanted, no credits")
-		contains(plain(), "No bank character is set")
+		contains(plain(), "here nobody is chosen")
 		contains(plain(), "No item went to the guild bank this season.")
 	end)
 

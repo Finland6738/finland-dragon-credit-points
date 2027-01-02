@@ -94,6 +94,7 @@ App\Diagnostics.lua
 App\AddonNotice.lua
 App\Announcer.lua
 App\UpgradeAdvisor.lua
+App\NightReceivers.lua
 App\SessionContext.lua
 App\SessionController.lua
 App\SessionBoard.lua

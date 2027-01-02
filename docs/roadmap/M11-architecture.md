@@ -4,7 +4,7 @@
 
 **Exit criterion:** the test of the layers passes with an empty list of exceptions, and the first part is in a release.
 
-**Where it stands (2027-01-01).** Written at the owner's request. **M11-1, M11-2 and M11-2b are done offline (2027-01-02, [ADR 0016](../adr/0016-one-door-to-write-the-ledger.md), [ADR 0017](../adr/0017-an-award-names-who-pays-and-who-won.md) and [ADR 0018](../adr/0018-the-roster-changes-with-events-read-in-one-order.md)); the other steps wait for the owner's go.** Until then a session skips them.
+**Where it stands (2027-01-01).** Written at the owner's request. **M11-1, M11-2, M11-2b and M11-3 are done offline (2027-01-02, [ADR 0016](../adr/0016-one-door-to-write-the-ledger.md), [ADR 0017](../adr/0017-an-award-names-who-pays-and-who-won.md) and [ADR 0018](../adr/0018-the-roster-changes-with-events-read-in-one-order.md)); the other steps wait for the owner's go.** Until then a session skips them.
 
 ## What is there today
 
@@ -106,14 +106,17 @@ Accepted by the owner on 2027-01-01. It changes one thing of [M9](M9-azeroth-lib
 
 ### M11-3 — The bank and the disenchanter *(owner)*
 - Branch: `step/m11-3-bank-disenchanter`
-- Depends on: M11-2, the owner's answer on where they are set
-- Analysis: §3.4, §10
-- Scope: *Bank* and *Disenchant* never give the item to the winner of the rules. Without a character set they are off, with the reason. Issue [#110](https://github.com/Finland6738/finland-dragon-credit-points/issues/110). It is not architecture: it is here because it writes a wrong award, like the two steps before it.
+- Depends on: M11-2
+- Analysis: §3.4, §3.8, §10, §13
+- Scope: *Bank* and *Disenchant* never give the item to the winner of the rules. Without a character set they are off, with the reason. The owner's answer of 2027-01-02 on where the two characters are set: **"Ogni serata, dal ML"** (each night, by the master looter). So they are chosen in **Loot › Session** among who is in the raid, last one night, survive a `/reload`, and are neither in the guild's rules nor an event of the ledger; the two fields leave the rules, and older rules stay readable. Issue [#110](https://github.com/Finland6738/finland-dragon-credit-points/issues/110). It is not architecture: it is here because it writes a wrong award, like the two steps before it.
 - Done when:
-  - [ ] Without a character set, no award is written and the master looter reads why.
-  - [ ] With one, the award goes there at no cost.
-- Tests: `Tests/test_session_fsm.lua`, `Tests/test_rules.lua`, `Tests/test_ui_ml_session.lua`.
-- Docs: wiki **Loot Rules**, **Master Looter Guide** and **Settings**, CHANGELOG.
+  - [x] The master looter chooses the two characters before the first boss or during the night, also with a session open; each night starts with nobody chosen.
+  - [x] Without a character set, no award is written and the master looter reads why; an item the rules send there waits, also in the automatic mode.
+  - [x] With one, the award goes there at no cost, and the delivery and the line in `/raid` name that character.
+  - [x] If the character leaves the raid, the master looter is told and it counts as not set until it is back.
+  - [ ] The choice in the window, and an item handed to the character chosen. *(in game)*
+- Tests: `Tests/test_night_receivers.lua` (new), `Tests/test_session_fsm.lua`, `Tests/test_priority.lua`, `Tests/test_boe.lua`, `Tests/test_legendary.lua`, `Tests/test_rules.lua`, `Tests/test_ui_ml_session.lua`, `Tests/test_ui_layout.lua`, `Tests/test_wire_compat.lua`.
+- Docs: wiki **Loot Rules**, **Master Looter Guide** and **Commands**, CHANGELOG.
 - Real client: the choice in the window.
 - Suggested model/effort: `sonnet` / high
 
@@ -189,7 +192,7 @@ Each one has a default that can be changed later.
 |---|---|---|
 | ~~May a player outside the pool roll~~ ([#95](https://github.com/Finland6738/finland-dragon-credit-points/issues/95)) | **Answered on 2027-01-02: no.** The roster must be editable when there are changes: M11-2b | M11-2 |
 | ~~What happens to the credits when somebody changes main~~ ([#140](https://github.com/Finland6738/finland-dragon-credit-points/issues/140)) | **Answered on 2027-01-02: they start again as new**, with the late-joiner rule; no credits move | M11-2b |
-| Where the bank character and the disenchanter are set ([#110](https://github.com/Finland6738/finland-dragon-credit-points/issues/110)) | Two fields in the guild's rules; until they are filled the two choices are off | M11-3 |
+| ~~Where the bank character and the disenchanter are set~~ ([#110](https://github.com/Finland6738/finland-dragon-credit-points/issues/110)) | **Answered on 2027-01-02: each night, by the master looter**; until they are chosen the two choices are off | M11-3 |
 
 ## Left out on purpose
 

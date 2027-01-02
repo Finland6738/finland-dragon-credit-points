@@ -2,7 +2,9 @@
 -- frames. Domain/SessionFSM.lua is pure and receives data: this module reads it from the ledger.
 --
 --   SX.Env(L, season)           the `env` of SessionFSM.Step: App/LedgerWriter.lua's ledger, gate and stamp, the council's
---                               members, the legendary pieces, and `roster`, a function that gives SX.Roster when asked
+--                               members, the legendary pieces, `receivers`, a function that gives who the master looter
+--                               chose tonight for the guild bank and to disenchant (App/NightReceivers.lua, M11-3), and
+--                               `roster`, a function that gives SX.Roster when asked
 --   SX.Roster(L, season, nights)   who may roll and with what, by character (a main of the season's pool, or an alt linked to
 --                               one); nil without a ledger or a season:
 --                                 main     = { [character] = the main that holds its credits and pays }
@@ -76,6 +78,7 @@ function SX.Env(L, season)
 	env.isCouncil = isCouncil()
 	-- the chain pieces of the season's open legendary projects (M5-6), read only when a corpse is opened
 	env.legendary = function() return L and ns.Legendary and ns.Legendary.Pieces(L, season) or nil end
+	env.receivers = function() return ns.NightReceivers:Names() end
 	env.roster = function(nights) return SX.Roster(L, season, nights) end
 	return env
 end

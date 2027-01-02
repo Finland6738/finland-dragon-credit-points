@@ -474,8 +474,9 @@ end
 -- --- ChoiceList -------------------------------------------------------------------------------------------------------
 
 -- A list of single-choice rows (a radio list: no UIDropDownMenu, which taints, docs/specs/ui-style.md §3) inside a
--- surface-2 field. choices = { { id, text, token? } }; `rows` rows show at once and the mouse wheel scrolls the rest.
--- opts: rows (6), rowHeight (24), width, onSelect(id). :SetChoices(list), :Select(id), :Selected(), :Clear(), :Count(),
+-- surface-2 field. choices = { { id, text, token?, off? } }: one with `off` is shown dim and cannot be chosen, a click on it calls
+-- onOff(choice); `rows` rows show at once and the mouse wheel scrolls the rest.
+-- opts: rows (6), rowHeight (24), width, onSelect(id), onOff(choice). :SetChoices(list), :Select(id), :Selected(), :Clear(), :Count(),
 -- :Reveal(id) (scrolls to it).
 function Widgets.ChoiceList(parent, opts)
 	opts = opts or {}
@@ -506,7 +507,14 @@ function Widgets.ChoiceList(parent, opts)
 		b.label:SetPoint("RIGHT", b, "RIGHT", -6, 0)
 		b.label:SetJustifyH("LEFT")
 		Widgets.TruncatedTip(b, b.label)   -- one line per row: a long choice is cut, the tooltip shows all of it
-		b:SetScript("OnClick", function(self) if self.choice then f:Select(self.choice.id) end end)
+		b:SetScript("OnClick", function(self)
+			local c = self.choice
+			if c and c.off then
+				if opts.onOff then opts.onOff(c) end
+			elseif c then
+				f:Select(c.id)
+			end
+		end)
 		b:Hide()
 		f.rows[i] = b
 	end
@@ -517,7 +525,7 @@ function Widgets.ChoiceList(parent, opts)
 			if c then
 				local on = f.selected ~= nil and c.id == f.selected
 				b.label:SetText(c.text or "")
-				Theme.Text(b.label, on and "text-1" or c.token or "text-2")
+				Theme.Text(b.label, on and "text-1" or (c.off and "text-3") or c.token or "text-2")
 				Theme.Fill(b.mark, "raised", on and 1 or 0)
 				Theme.Fill(b.dot, "accent", on and 1 or 0)
 				b:Show()
@@ -538,7 +546,7 @@ function Widgets.ChoiceList(parent, opts)
 	end
 	function f:Select(id)
 		local found = false
-		for _, c in ipairs(self.choices) do if c.id == id then found = true end end
+		for _, c in ipairs(self.choices) do if c.id == id and not c.off then found = true end end
 		if not found then return false end
 		local changed = self.selected ~= id
 		self.selected = id

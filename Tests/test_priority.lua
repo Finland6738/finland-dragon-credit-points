@@ -199,7 +199,7 @@ end)
 
 describe("BoE and fallbacks", function()
 	it("a BoE without main-spec goes to the bank, the off-spec tier does not open", function()
-		local r = evaluate({ boe = true, responses = { Aurel = "OS", Bryn = "OS" } }, cfg({ bankCharacter = "Oste" }))
+		local r = evaluate({ boe = true, responses = { Aurel = "OS", Bryn = "OS" }, receivers = { bank = "Oste" } })
 		eq(r.status, "PROPOSAL")
 		local p = r.proposal
 		eq(p.kind, "BANK")
@@ -229,7 +229,7 @@ describe("BoE and fallbacks", function()
 	end)
 
 	it("boeFallback = disenchant", function()
-		local r = evaluate({ boe = true, responses = {} }, cfg({ boeFallback = "disenchant", disenchanter = "Dorn" }))
+		local r = evaluate({ boe = true, responses = {}, receivers = { disenchant = "Dorn" } }, cfg({ boeFallback = "disenchant" }))
 		eq(r.proposal.kind, "DISENCHANT")
 		eq(r.proposal.winner, "Dorn")
 		deepEq(r.proposal.reasons, { "FALLBACK_DISENCHANT" })

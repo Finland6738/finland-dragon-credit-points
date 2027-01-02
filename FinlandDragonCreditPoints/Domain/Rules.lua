@@ -26,6 +26,8 @@
 -- Retired (M7-5c, owner decision of 2026-11-22): the section `responses` (the label mode of M7-2b) and the stat-weight
 -- thresholds of `upgrade` (useStats, bigThreshold, smallThreshold, ilvlBigThreshold). Rules written before carry them:
 -- Rules.WithDefaults drops them on read, so an old CONFIG_CHANGED is still valid and the ledger is never rewritten.
+-- Retired (M11-3, owner decision of 2027-01-02): priority.bankCharacter and priority.disenchanter, which nothing ever wrote. The
+-- master looter chooses them for the night (App/NightReceivers.lua).
 -- Rules.DefaultConfig() is the "Patto" preset (§3.1); Domain/Presets.lua builds the others from it.
 --
 -- The rules live in the ledger, never apart: CONFIG_CHANGED{rules, preset?, confirmed?} carries the whole validated
@@ -45,7 +47,7 @@ local function Ledger() return ns.Ledger end
 
 Rules.SECTIONS = { "night", "members", "season", "cost", "priority", "session", "council", "legendary", "bench", "site", "notice", "announce", "upgrade", "penalties", "readiness" }
 -- What Rules.WithDefaults drops from rules written by an older addon: a whole section (true) or some keys of a section.
-Rules.RETIRED = { responses = true }
+Rules.RETIRED = { responses = true, priority = { bankCharacter = true, disenchanter = true } }
 Rules.AWARD_MODES = { confirm = true, auto = true, council = true }
 Rules.LEGENDARY_MODES = { council = true, vote = true, roll = true, queue = true }
 Rules.BENCH_EFFECTS = { none = true, bonus = true, malus = true }

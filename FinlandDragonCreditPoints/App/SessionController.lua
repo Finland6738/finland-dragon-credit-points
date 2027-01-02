@@ -179,6 +179,13 @@ function SC:Step(input)
 	return true, nil, effects
 end
 
+-- The master looter chose who receives the items for the bank or to disenchant (App/NightReceivers.lua, M11-3): an open
+-- proposal follows at once. An input does it; nothing else may pass here while rolls are still being read.
+function SC:Follow()
+	local s = self:Current()
+	if s and s.state == "PROPOSAL" and not self.readOnly then self:Step({ type = "TICK" }) end
+end
+
 -- The effects of an accepted input.
 function SC:Apply(effects)
 	local s = self.session
